@@ -17,6 +17,7 @@ import { GdpHistoryPanel } from '../components/panels/GdpHistoryPanel';
 import { RivalsBoard } from '../components/hud/RivalsBoard';
 import { SoePanel } from '../components/panels/SoePanel';
 import { InfrastructurePanel } from '../components/panels/InfrastructurePanel';
+import { Modal } from '../components/Modal';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { BottomBar } from '../components/hud/BottomBar';
 import { LeftRail } from '../components/hud/LeftRail';
@@ -154,7 +155,7 @@ function NewGameModal() {
     void readSlot('recovery').then((j) => setHasRecovery(!!j));
   }, []);
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/70 backdrop-blur-sm" role="dialog" aria-modal="true" data-testid="new-game">
+    <Modal label="New game" onClose={started ? () => setShowNewGame(false) : undefined} className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/70 backdrop-blur-sm" testId="new-game">
       <div className="glass w-[560px] max-h-[92vh] overflow-y-auto rounded-3xl p-6">
         <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-300">Alternate history · 2027</div>
         <h1 className="mt-1 text-[28px] font-black tracking-tight text-white">KL Economic Empire</h1>
@@ -196,15 +197,15 @@ function NewGameModal() {
           <button className="btn btn-primary !px-5 !py-2 !text-[14px]" onClick={() => newGame(seed, scenario, { months, boom })} data-testid="start-campaign">Begin presidency</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
 function HelpModal() {
   const setShowHelp = useGame.getState().setShowHelp;
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/60" onClick={() => setShowHelp(false)} role="dialog" aria-modal="true">
-      <div className="glass w-[520px] rounded-2xl p-5 text-[13px] text-slate-300" onClick={(e) => e.stopPropagation()}>
+    <Modal label="Help and shortcuts" onClose={() => setShowHelp(false)} closeOnBackdrop className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/60">
+      <div className="glass max-h-[92vh] w-[520px] max-w-[96vw] overflow-y-auto rounded-2xl p-5 text-[13px] text-slate-300">
         <div className="mb-2 text-[16px] font-bold text-white">How time works</div>
         <p>The clock runs continuously: 1× = 20 game minutes per real second, 2× = 40, 3× = 60, 5× = 100 (keys 1, 2, 3, 5). While paused you can use Skip 15 days or Skip to month close: they run the same hourly ticks one game day per frame, stop early for critical alerts, decisions and the term end, Pause cancels them, and Undo skip restores the state from before. A 2-year term takes ~4.9 hours of play at 3× or ~2.9 at 5× (10 years ≈ 25 or 15 hours). The game auto-pauses when the tab is hidden and never catches up offline.</p>
         <div className="mb-1 mt-3 font-semibold text-white">Shortcuts</div>
@@ -219,8 +220,10 @@ function HelpModal() {
         <div className="mb-1 mt-3 font-semibold text-white">Campaign score</div>
         <p>Growth uses actual calendar days and a small external-shock adjustment. Wealth is CPI-adjusted; gains earn less credit when real income, output or services fall. Open Objectives for the calculation and final fiscal report. Victory needs 75 points, 60 approval and solvency; the threshold still needs human playtesting.</p>
         <p className="mt-2 text-[11px] text-amber-200">{useGame.getState().pauseOnDialogs ? 'Clock paused while help is open.' : 'Clock continues: deliberation pause is disabled in Save / Load.'} Speed shortcuts are disabled in dialogs.</p>
-        <button className="btn mt-4" onClick={() => setShowHelp(false)}>Close</button>
+        <div className="mt-4 flex gap-2">
+          <button className="btn" onClick={() => setShowHelp(false)}>Close</button>
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
