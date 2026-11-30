@@ -54,6 +54,8 @@ interface Store {
   toasts: Toast[];
   showNewGame: boolean;
   showHelp: boolean;
+  /** Step of the first-run quick tour, or null when it is not showing. */
+  coach: number | null;
   confirmOpen: number; // number of open deliberation dialogs
   pauseOnDialogs: boolean;
   lastSaved: string | null;
@@ -73,6 +75,9 @@ interface Store {
   setShowNewGame: (v: boolean) => void;
   setShowHelp: (v: boolean) => void;
   dialog: (open: boolean) => void;
+  startCoach: () => void;
+  setCoach: (step: number) => void;
+  endCoach: () => void;
   setPauseOnDialogs: (v: boolean) => void;
   tick: (deltaRealMs: number) => void;
 }
@@ -150,6 +155,7 @@ export const useGame = create<Store>((set, get) => ({
   toasts: [],
   showNewGame: true,
   showHelp: false,
+  coach: null,
   confirmOpen: 0,
   pauseOnDialogs: usePreferences.getState().pauseOnDialogs,
   lastSaved: null,
@@ -202,6 +208,18 @@ export const useGame = create<Store>((set, get) => ({
     set({ game, skip: null, undoSnapshot: null, yearReview: null, lastReviewedYear: null, rev: get().rev + 1, uiMinute: displayMinutes(game.clock), selection: null, panel: null, showNewGame: false,
       alertMemory: {}, alertHistory: [], lastAlertDay: klDay(game.clock.hour * 60) });
     lastAutosaveDay = klDay(game.clock.hour * 60);
+    // The quick tour runs once per device, on the first campaign. Dev/test tabs skip it unless a test asks for it.
+    const testTab = import.meta.env.DEV && (!!sessionStorage.getItem('klDevNoSave') || navigator.webdriver) && !sessionStorage.getItem('klCoachTest');
+    if (!usePreferences.getState().coachSeen && !testTab) set({ coach: 0 });
+  },
+  startCoach: () => {
+    get().setShowHelp(false);
+    set({ coach: 0, panel: null, selection: null });
+  },
+  setCoach: (coach) => set({ coach }),
+  endCoach: () => {
+    usePreferences.getState().update({ coachSeen: true });
+    set({ coach: null });
   },
   save: async (slot, label, cloud = 'now') => {
     // Dev tooling: automated test tabs set this so they never overwrite the player's saves.
@@ -235,7 +253,7 @@ export const useGame = create<Store>((set, get) => ({
   },
   setShowNewGame: (showNewGame) => {
     if (showNewGame) get().pause();
-    set({ showNewGame });
+    set({ showNewGame, ...(showNewGame ? { coach: null } : {}) });
   },
   setShowHelp: (showHelp) => {
     if (showHelp === get().showHelp) return;
@@ -378,6 +396,10 @@ export function startGameLoop(): () => void {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     const st = useGame.getState();
     if (st.showNewGame) return;
+    if (st.coach !== null && e.key === 'Escape' && st.confirmOpen === 0) {
+      st.endCoach();
+      return;
+    }
     if (st.showHelp || st.confirmOpen > 0) {
       if (e.key === 'Escape' && st.showHelp) st.setShowHelp(false);
       return;

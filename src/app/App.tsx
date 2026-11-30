@@ -18,6 +18,7 @@ import { RivalsBoard } from '../components/hud/RivalsBoard';
 import { SoePanel } from '../components/panels/SoePanel';
 import { InfrastructurePanel } from '../components/panels/InfrastructurePanel';
 import { Modal } from '../components/Modal';
+import { Coach } from '../components/hud/Coach';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { BottomBar } from '../components/hud/BottomBar';
 import { LeftRail } from '../components/hud/LeftRail';
@@ -137,6 +138,7 @@ export function App() {
       {yearReview !== null && !showNewGame && <ErrorBoundary label="Year in review"><YearReviewWindow year={yearReview} /></ErrorBoundary>}
       {showNewGame && <NewGameModal />}
       {showHelp && <HelpModal />}
+      <Coach />
     </div>
   );
 }
@@ -222,6 +224,7 @@ function HelpModal() {
         <p className="mt-2 text-[11px] text-amber-200">{useGame.getState().pauseOnDialogs ? 'Clock paused while help is open.' : 'Clock continues: deliberation pause is disabled in Save / Load.'} Speed shortcuts are disabled in dialogs.</p>
         <div className="mt-4 flex gap-2">
           <button className="btn" onClick={() => setShowHelp(false)}>Close</button>
+          <button className="btn" onClick={() => useGame.getState().startCoach()} data-testid="replay-tour">Replay the quick tour</button>
         </div>
       </div>
     </Modal>

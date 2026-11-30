@@ -35,7 +35,7 @@ export function SpeedControls() {
   const btn = (active: boolean) => `h-8 min-w-9 rounded-lg px-2 text-[13px] font-bold transition ${active ? 'bg-emerald-500 text-emerald-950 shadow-[0_0_14px_rgba(52,211,153,0.45)]' : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white'}`;
   const skipBtn = 'h-8 rounded-lg bg-slate-800/80 px-2 text-[12px] font-semibold text-slate-300 transition hover:bg-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40';
   return (
-    <div className="flex items-center gap-1 rounded-xl bg-slate-900/60 p-1 ring-1 ring-slate-600/30" role="group" aria-label="Game speed">
+    <div className="flex items-center gap-1 rounded-xl bg-slate-900/60 p-1 ring-1 ring-slate-600/30" role="group" aria-label="Game speed" data-coach="speed">
       <button className={btn(paused)} onClick={togglePause} disabled={ended} title="Pause / resume (Space)" data-testid="btn-pause" aria-pressed={paused}>
         {paused ? '▶' : '⏸'}
       </button>
