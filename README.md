@@ -11,6 +11,14 @@ judged at the end of the term on growth, public wealth, citizen satisfaction, st
 > price, financial statement, dividend and event is a deterministic **simulation** — not market data and not
 > investment advice.
 
+## Screenshots
+
+![President's briefing: Info views menu, GDP and treasury charts, news with fictional public figures, and nearest rival economies over the 3D KL map](docs/screenshots/briefing.jpg)
+*The President's briefing over the 3D Kuala Lumpur map, with the Info views menu and nearest-rival GDP ranking.*
+
+![Economy window: GDP, treasury, debt, unemployment, inflation, approval, cash positions, monthly fiscal flows and housing](docs/screenshots/finances.jpg)
+*The Economy window opened from the treasury readout. All figures are simulated.*
+
 ## Run it (macOS, Node 20+)
 
 ```bash
