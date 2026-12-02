@@ -64,7 +64,7 @@ function fill(line: string, vars: Vars): string | null {
 const pctText = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 const STANCE_WORD = { for: 'in favour', against: 'against', warn: 'cautious' } as const;
 
-interface Story { topic: string; title: string; tone: 'good' | 'bad' | 'neutral'; context?: string; vars: Vars; kind: 'policy' | 'event' | 'market' }
+interface Story { /** Cooldown to start once this story is actually published (not when it is merely considered). */ cool?: { key: string; days: number }; topic: string; title: string; tone: 'good' | 'bad' | 'neutral'; context?: string; vars: Vars; kind: 'policy' | 'event' | 'market' }
 
 /** Quotes for a story: one per voice listed for the topic, each line picked by hash and skipped if a value is missing. */
 function quotesFor(s: GameState, st: Story): VoiceQuote[] {
@@ -84,6 +84,7 @@ function publish(s: GameState, stories: Story[]): void {
   for (const st of stories.slice(0, MAX_STORIES_PER_PASS)) {
     const quotes = quotesFor(s, st);
     if (!quotes.length) continue;
+    if (st.cool) hold(r, st.cool.key, s.scheduler.lastDay, st.cool.days);
     for (const q of quotes) pushBounded(r.quotes, q, 40);
     const said = quotes.map((q) => `${VOICES[q.voice].name}, ${VOICES[q.voice].role}: “${q.text}”`).join(' ');
     news(s, { kind: st.kind, tone: st.tone, voice: quotes[0].voice, title: st.title, body: `${st.context ? `${st.context} ` : ''}${said} (Fictional people and quotes.)` });
@@ -153,24 +154,22 @@ function weeklyConditionStories(s: GameState, prev: ReactionSnapshot, now: React
   // Overheating: the worst sector above the threshold, once per cooldown.
   const hot = SECTOR_IDS.map((j) => ({ j, u: s.sectors[j].utilization })).filter((x) => x.u > THRESHOLDS.overheatUtil && ready(r, `overheat:${x.j}`, day)).sort((a, z) => z.u - a.u)[0];
   if (hot) {
-    hold(r, `overheat:${hot.j}`, day, COOLDOWN_DAYS.overheat);
     const sec = s.sectors[hot.j];
     const unmet = 1 - 1 / hot.u;
     const priceUp = sec.price - 1;
     const vars: Vars = { sector: SECTORS[hot.j].name, project: biggestBuild(s), pct: priceUp >= 0.02 ? pctText(priceUp, 0) : undefined };
     const context = `Demand is ${pctText(hot.u, 0)} of what the sector can supply, so about ${pctText(unmet, 0)} of orders go unserved; its prices are ${priceUp >= 0 ? 'up' : 'down'} ${pctText(Math.abs(priceUp), 0)} on the opening (simulated).`;
     out.push(hot.j === 'prop'
-      ? { topic: 'overheat:prop', kind: 'event', tone: 'bad', title: `Contractors fully booked: construction demand at ${pctText(hot.u, 0)} of capacity`, context, vars }
-      : { topic: 'overheat:other', kind: 'event', tone: 'bad', title: `${SECTORS[hot.j].name} can’t keep up: demand at ${pctText(hot.u, 0)} of capacity`, context, vars });
+      ? { cool: { key: `overheat:${hot.j}`, days: COOLDOWN_DAYS.overheat }, topic: 'overheat:prop', kind: 'event', tone: 'bad', title: `Contractors fully booked: construction demand at ${pctText(hot.u, 0)} of capacity`, context, vars }
+      : { cool: { key: `overheat:${hot.j}`, days: COOLDOWN_DAYS.overheat }, topic: 'overheat:other', kind: 'event', tone: 'bad', title: `${SECTORS[hot.j].name} can’t keep up: demand at ${pctText(hot.u, 0)} of capacity`, context, vars });
   }
   // House prices over about three months (13 Mondays).
   const weeks = r.housingWeeks;
   if (weeks.length >= 13) {
     const ch = now.housing / weeks[0] - 1;
     if (Math.abs(ch) >= THRESHOLDS.housing3m && ready(r, 'housing', day)) {
-      hold(r, 'housing', day, COOLDOWN_DAYS.housing);
       const up = ch > 0;
-      out.push({ topic: up ? 'housing:up' : 'housing:down', kind: 'event', tone: up ? 'bad' : 'neutral', title: up ? `House prices up ${pctText(ch, 0)} in three months` : `House prices down ${pctText(-ch, 0)} in three months`, vars: { pct: pctText(Math.abs(ch), 0) } });
+      out.push({ cool: { key: 'housing', days: COOLDOWN_DAYS.housing }, topic: up ? 'housing:up' : 'housing:down', kind: 'event', tone: up ? 'bad' : 'neutral', title: up ? `House prices up ${pctText(ch, 0)} in three months` : `House prices down ${pctText(-ch, 0)} in three months`, vars: { pct: pctText(Math.abs(ch), 0) } });
     }
   }
   // Newly congested networks (Boom). The infrastructure module already reports the bottleneck itself.
@@ -180,10 +179,9 @@ function weeklyConditionStories(s: GameState, prev: ReactionSnapshot, now: React
   }
   // Whole notches, as the rating news does; a rating hovering at a boundary reacts once per cooldown.
   if (now.creditRating !== prev.creditRating && ready(r, 'rating', day)) {
-    hold(r, 'rating', day, COOLDOWN_DAYS.monthly);
     const up = now.creditRating > prev.creditRating;
     const topic = up ? 'rating:up' : 'rating:down';
-    out.push({ topic, kind: 'market', tone: up ? 'good' : 'bad', title: `Reaction to the ${ratingLabel(now.creditRating)} rating: ${summary(topic)}`, vars: {} });
+    out.push({ cool: { key: 'rating', days: COOLDOWN_DAYS.monthly }, topic, kind: 'market', tone: up ? 'good' : 'bad', title: `Reaction to the ${ratingLabel(now.creditRating)} rating: ${summary(topic)}`, vars: {} });
   }
   return out;
 }
@@ -207,20 +205,21 @@ export function monthCloseReactions(s: GameState, monthKey: number): void {
   const [p, c] = s.reports.slice(-2);
   const out: Story[] = [];
   if (c) {
-    const gate = (key: string) => { if (!ready(r, key, day)) return false; hold(r, key, day, COOLDOWN_DAYS.monthly); return true; };
-    if (c.inflationYoY > THRESHOLDS.inflationHigh && gate('inflation:high')) out.push({ topic: 'inflation:high', kind: 'event', tone: 'bad', title: `Cost of living: prices up ${pctText(c.inflationYoY)} on a year ago`, vars: { pct: pctText(c.inflationYoY) } });
-    else if (c.inflationYoY < THRESHOLDS.inflationNegative && gate('inflation:negative')) out.push({ topic: 'inflation:negative', kind: 'event', tone: 'neutral', title: `Prices are falling: inflation at ${pctText(c.inflationYoY)}`, vars: {} });
-    if (p && c.unemployment - p.unemployment >= THRESHOLDS.jobsRise && gate('jobs:worse')) out.push({ topic: 'jobs:worse', kind: 'event', tone: 'bad', title: `Unemployment rises to ${pctText(c.unemployment)}`, vars: { to: pctText(c.unemployment) } });
-    else if (c.unemployment < THRESHOLDS.jobsTight && gate('jobs:tight')) out.push({ topic: 'jobs:tight', kind: 'event', tone: 'neutral', title: `Labour shortage: unemployment at just ${pctText(c.unemployment)}`, vars: { to: pctText(c.unemployment) } });
+    const gate = (key: string) => ready(r, key, day);
+    const cool = (key: string) => ({ key, days: COOLDOWN_DAYS.monthly });
+    if (c.inflationYoY > THRESHOLDS.inflationHigh && gate('inflation:high')) out.push({ cool: cool('inflation:high'), topic: 'inflation:high', kind: 'event', tone: 'bad', title: `Cost of living: prices up ${pctText(c.inflationYoY)} on a year ago`, vars: { pct: pctText(c.inflationYoY) } });
+    else if (c.inflationYoY < THRESHOLDS.inflationNegative && gate('inflation:negative')) out.push({ cool: cool('inflation:negative'), topic: 'inflation:negative', kind: 'event', tone: 'neutral', title: `Prices are falling: inflation at ${pctText(c.inflationYoY)}`, vars: {} });
+    if (p && c.unemployment - p.unemployment >= THRESHOLDS.jobsRise && gate('jobs:worse')) out.push({ cool: cool('jobs:worse'), topic: 'jobs:worse', kind: 'event', tone: 'bad', title: `Unemployment rises to ${pctText(c.unemployment)}`, vars: { to: pctText(c.unemployment) } });
+    else if (c.unemployment < THRESHOLDS.jobsTight && gate('jobs:tight')) out.push({ cool: cool('jobs:tight'), topic: 'jobs:tight', kind: 'event', tone: 'neutral', title: `Labour shortage: unemployment at just ${pctText(c.unemployment)}`, vars: { to: pctText(c.unemployment) } });
     if (p) {
       const fx = c.myrPerUsd / p.myrPerUsd - 1;
-      if (fx >= THRESHOLDS.fxMove && gate('fx')) out.push({ topic: 'fx:weaker', kind: 'market', tone: 'bad', title: `Ringgit weakens ${pctText(fx)} in a month`, vars: { pct: pctText(fx) } });
-      else if (fx <= -THRESHOLDS.fxMove && gate('fx')) out.push({ topic: 'fx:stronger', kind: 'market', tone: 'good', title: `Ringgit strengthens ${pctText(-fx)} in a month`, vars: { pct: pctText(-fx) } });
+      if (fx >= THRESHOLDS.fxMove && gate('fx')) out.push({ cool: cool('fx'), topic: 'fx:weaker', kind: 'market', tone: 'bad', title: `Ringgit weakens ${pctText(fx)} in a month`, vars: { pct: pctText(fx) } });
+      else if (fx <= -THRESHOLDS.fxMove && gate('fx')) out.push({ cool: cool('fx'), topic: 'fx:stronger', kind: 'market', tone: 'good', title: `Ringgit strengthens ${pctText(-fx)} in a month`, vars: { pct: pctText(-fx) } });
       const mk = c.indexMY / p.indexMY - 1;
-      if (Math.abs(mk) >= THRESHOLDS.marketMove && gate('market')) out.push({ topic: mk > 0 ? 'market:up' : 'market:down', kind: 'market', tone: mk > 0 ? 'good' : 'bad', title: `Bursa ${mk > 0 ? 'rallies' : 'slides'} ${pctText(Math.abs(mk))} in a month`, vars: { pct: pctText(Math.abs(mk)) } });
-      if (p.approval - c.approval >= THRESHOLDS.approvalFall && gate('approval:fall')) out.push({ topic: 'approval:fall', kind: 'event', tone: 'bad', title: `Approval drops to ${c.approval.toFixed(0)}%`, vars: { to: `${c.approval.toFixed(0)}%` } });
+      if (Math.abs(mk) >= THRESHOLDS.marketMove && gate('market')) out.push({ cool: cool('market'), topic: mk > 0 ? 'market:up' : 'market:down', kind: 'market', tone: mk > 0 ? 'good' : 'bad', title: `Bursa ${mk > 0 ? 'rallies' : 'slides'} ${pctText(Math.abs(mk))} in a month`, vars: { pct: pctText(Math.abs(mk)) } });
+      if (p.approval - c.approval >= THRESHOLDS.approvalFall && gate('approval:fall')) out.push({ cool: cool('approval:fall'), topic: 'approval:fall', kind: 'event', tone: 'bad', title: `Approval drops to ${c.approval.toFixed(0)}%`, vars: { to: `${c.approval.toFixed(0)}%` } });
     }
-    if (c.approval < THRESHOLDS.approvalLow && gate('approval:low')) out.push({ topic: 'approval:low', kind: 'event', tone: 'bad', title: `Protests in KL as approval sinks to ${c.approval.toFixed(0)}%`, vars: {} });
+    if (c.approval < THRESHOLDS.approvalLow && gate('approval:low')) out.push({ cool: cool('approval:low'), topic: 'approval:low', kind: 'event', tone: 'bad', title: `Protests in KL as approval sinks to ${c.approval.toFixed(0)}%`, vars: {} });
   }
   publish(s, out);
   const polls = groupPolls(s);
@@ -304,6 +303,21 @@ export function previousPolls(s: GameState): Record<PollGroup, number> | undefin
   return p && p.length >= 2 ? p[p.length - 2].values : undefined;
 }
 
+const STANCES = ['for', 'against', 'warn'];
+const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+function validSnapshot(x: ReactionSnapshot | undefined): boolean {
+  return !!x && typeof x === 'object' && finite(x.day) && !!x.tax && typeof x.tax === 'object' && !!x.levers && typeof x.levers === 'object'
+    && Object.values(x.levers).every(finite) && [x.budgetTotal, x.opr, x.fx, x.inflation, x.unemployment, x.approval, x.housing, x.indexMY, x.creditRating].every(finite)
+    && Array.isArray(x.congested) && x.congested.every((n) => typeof n === 'string');
+}
+
+/** Saves can come back from IndexedDB or the cloud, so check every field the reaction engine and Public mood panel read. */
 export function validateReactions(r: ReactionsState | undefined): void {
-  if (!r || typeof r !== 'object' || !r.opening || !r.last || !Array.isArray(r.quotes) || !Array.isArray(r.polls) || !Array.isArray(r.housingWeeks) || typeof r.cooldown !== 'object') throw new Error('Corrupt save: reactions');
+  const ok = !!r && typeof r === 'object' && validSnapshot(r.opening) && validSnapshot(r.last)
+    && !!r.cooldown && typeof r.cooldown === 'object' && Object.values(r.cooldown).every(finite)
+    && Array.isArray(r.housingWeeks) && r.housingWeeks.every(finite)
+    && Array.isArray(r.quotes) && r.quotes.every((q) => !!q && finite(q.day) && typeof q.voice === 'string' && Object.hasOwn(VOICES, q.voice) && STANCES.includes(q.stance) && typeof q.topic === 'string' && typeof q.text === 'string')
+    && Array.isArray(r.polls) && r.polls.every((p) => !!p && finite(p.monthKey) && !!p.values && POLL_GROUPS.every((g) => finite(p.values[g.id])));
+  if (!ok) throw new Error('Corrupt save: reactions');
 }
