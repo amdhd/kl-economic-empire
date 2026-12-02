@@ -11,6 +11,8 @@ test('all four economic controls can be reviewed, applied and observed in simula
   await expect(page.getByRole('dialog')).toContainText('5pp relief');
   await page.getByTestId('confirm-btn').click();
   await page.getByRole('button',{name:'Review ministry plan',exact:true}).click();
+  // The yearly commitment is 12 × the monthly figure, so it is in billions (it once showed a thousandth of that).
+  await expect(page.getByRole('dialog')).toContainText(/nominal commitment RM \d[\d.,]*bn/);
   await page.getByTestId('confirm-btn').click();
   await openPanel(page, 'reforms');
   await page.getByLabel('New debt term').selectOption('36');

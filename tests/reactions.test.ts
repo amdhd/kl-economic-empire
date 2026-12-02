@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, createGame, runHeadless } from '../src/engine/game';
-import { COOLDOWN_DAYS, groupPolls } from '../src/engine/reactions';
+import { COOLDOWN_DAYS, groupPolls, weeklyReactions } from '../src/engine/reactions';
 import { deserialize, serialize } from '../src/persistence/save';
 import { withoutEvents } from './helpers';
 
@@ -70,4 +70,34 @@ describe('reactive news and public figures (D-146)', () => {
     expect(t.reactions.quotes).toEqual([]);
     expect(t.reactions.opening.levers.workerFreeze).toBe(1);
   }));
+});
+
+describe('review fixes (D-149)', () => {
+  it('a story dropped by the per-pass cap keeps no cooldown and runs the next Monday', () => withoutEvents(() => {
+    const s = createGame(51);
+    // Four tax changes fill the three slots of one weekly pass, so the overheating story is cut.
+    const t = s.government.policies.tax;
+    t.corporate += 0.02; t.consumption += 0.02; t.property += 0.02; t.incomeTax += 0.2;
+    s.sectors.prop.utilization = 1.4;
+    weeklyReactions(s, s.scheduler.lastDay);
+    expect(s.news.some((n) => n.title.startsWith('Contractors fully booked'))).toBe(false);
+    expect(s.reactions.cooldown['overheat:prop']).toBeUndefined();
+    s.sectors.prop.utilization = 1.4;
+    weeklyReactions(s, s.scheduler.lastDay + 7);
+    expect(s.news.some((n) => n.title.startsWith('Contractors fully booked'))).toBe(true);
+    expect(s.reactions.cooldown['overheat:prop']).toBeGreaterThan(s.scheduler.lastDay);
+  }));
+
+  it('a corrupt reaction state is refused at load instead of failing every Monday', () => {
+    const corrupt = (edit: (r: Record<string, any>) => void) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const file = JSON.parse(serialize(createGame(52)));
+      edit(file.state.reactions);
+      return () => deserialize(JSON.stringify(file));
+    };
+    expect(corrupt(() => undefined)).not.toThrow();
+    expect(corrupt((r) => { r.last.congested = 'x'; })).toThrow('Corrupt save: reactions');
+    expect(corrupt((r) => { r.quotes = [{ day: 1, voice: 'nobody', topic: 't', stance: 'for', text: 'x' }]; })).toThrow('Corrupt save: reactions');
+    expect(corrupt((r) => { r.quotes = [{ day: 1, voice: 'union', topic: 't', stance: 'maybe', text: 'x' }]; })).toThrow('Corrupt save: reactions');
+    expect(corrupt((r) => { r.polls = [{ monthKey: 1, values: { b40: 50 } }]; })).toThrow('Corrupt save: reactions');
+  });
 });

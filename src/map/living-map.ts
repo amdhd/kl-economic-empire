@@ -117,9 +117,13 @@ export function attachLivingMap(map: MlMap): () => void {
       }
       m.el.classList.toggle('is-done', x.done);
       m.el.title = `${x.name} — illustrative fictional site`;
-      m.el.innerHTML = x.done
-        ? `<span class="site-icon">✓</span><span>${x.name}</span>`
-        : `<span class="site-icon crane">🏗️</span><span>${x.name} · ${Math.round(x.progress * 100)}%</span>`;
+      // Built with textContent, not innerHTML: names come from game state, which a loaded save can edit.
+      const icon = document.createElement('span');
+      icon.className = x.done ? 'site-icon' : 'site-icon crane';
+      icon.textContent = x.done ? '✓' : '🏗️';
+      const label = document.createElement('span');
+      label.textContent = x.done ? x.name : `${x.name} · ${Math.round(x.progress * 100)}%`;
+      m.el.replaceChildren(icon, label);
     }
   };
   paintSites();
