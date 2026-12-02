@@ -1,5 +1,5 @@
 import { useAppearance, validAppearance } from '../map/appearance';
-import { alertTransitions, economicAlerts, type AlertMemory, type EconomicAlert } from '../engine/alerts';
+import { alertDealTab, alertTransitions, economicAlerts, type AlertMemory, type EconomicAlert } from '../engine/alerts';
 import type { ExplainMetric } from '../engine/economic-explanations';
 import { usePreferences } from './preferences';
 import { flushCloud, syncCloud } from '../persistence/cloud';
@@ -23,6 +23,10 @@ export interface Toast {
   tone: 'good' | 'bad' | 'neutral';
   text: string;
   source?: 'alert';
+  /** Stays until dismissed (economic alerts): a player watching the map at 5× must not miss one. */
+  sticky?: boolean;
+  /** The alert this toast reports; lets the toast open the panel that explains it. */
+  alert?: EconomicAlert;
 }
 
 interface Store {
@@ -67,7 +71,9 @@ interface Store {
   togglePause: () => void;
   pause: () => void;
   command: (c: Command) => CommandResult;
-  toast: (tone: Toast['tone'], text: string, source?: 'alert') => void;
+  toast: (tone: Toast['tone'], text: string, source?: 'alert', alert?: EconomicAlert) => void;
+  dismissToast: (id: number) => void;
+  investigateAlert: (a: EconomicAlert) => void;
   newGame: (seed: number, scenario: ScenarioId, options?: GameOptions) => void;
   /** `cloud: 'throttle'` coalesces routine autosaves into at most one upload per few minutes. */
   save: (slot: SlotId, label?: string, cloud?: 'now' | 'throttle') => Promise<void>;
@@ -107,7 +113,7 @@ export const useGame = create<Store>((set, get) => ({
       rev: stop ? st.rev + 1 : st.rev });
     if (fresh.length) {
       const first = fresh.find(a => a.severity === 'critical') ?? fresh[0];
-      st.toast('bad', `${stop ? 'Paused · ' : ''}${first.title}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}${prefs.detail === 'detailed' ? `. ${first.detail}` : ''}`, 'alert');
+      st.toast('bad', `${stop ? 'Paused · ' : ''}${first.title}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}${prefs.detail === 'detailed' ? `. ${first.detail}` : ''}`, 'alert', first);
     }
     return fresh.some(a => a.severity === 'critical');
   },
@@ -196,10 +202,21 @@ export const useGame = create<Store>((set, get) => ({
     set({ rev: get().rev + 1 });
     return res;
   },
-  toast: (tone, text, source) => {
+  toast: (tone, text, source, alert) => {
     const id = toastId++;
-    set({ toasts: [...get().toasts.slice(-3), { id, tone, text, source }] });
-    setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 4200);
+    const sticky = source === 'alert';
+    set({ toasts: [...get().toasts.slice(-4), { id, tone, text, source, sticky, alert }] });
+    // Errors get longer to read; alerts wait for the player.
+    if (!sticky) setTimeout(() => get().dismissToast(id), tone === 'bad' ? 8000 : 4200);
+  },
+  dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+  investigateAlert: (a) => {
+    const st = get();
+    if (a.rule === 'deals') {
+      set({ dealsTab: alertDealTab(st.game, a.key) });
+      st.setPanel('deals');
+    } else if (a.rule === 'projects') st.setPanel('projects');
+    else st.explain(a.rule === 'treasury' ? 'treasury' : a.rule === 'unemployment' ? 'unemployment' : 'inflation');
   },
   newGame: (seed, scenario, options) => {
     const game = createGame(seed, scenario, 'malaysia', options);
