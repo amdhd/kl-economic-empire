@@ -24,7 +24,7 @@ export function BottomBar() {
         <span>Month <b className="num">{Math.min(months, g.reports.length + 1)}</b>/{months}</span>
         <span>closes in <b className="num">{daysLeft}</b>d</span>
       </div>
-      <button className="cs-ticker" onClick={() => setPanel('reports')} title="Open reports & event log">
+      <button className="cs-ticker" data-coach="news" onClick={() => setPanel('reports')} title="Open reports & event log">
         <div className="ticker-track flex w-max gap-10 whitespace-nowrap">
           {[...text, ...text].map((n, i) => (
             <span key={`${n.id}-${i}`}>

@@ -4,6 +4,7 @@ import { budgetLines, budgetOutlook, BUDGET_CATEGORIES, currentBudget, indexedBu
 import { useGame, useGameState } from '../../store/game-store';
 import type { BudgetPolicy } from '../../types/game';
 import { bnTick, money, pct } from '../../utils/format';
+import { Modal } from '../Modal';
 import { Section, SimTag, Stat } from '../ui';
 
 const pts = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
@@ -32,12 +33,6 @@ export function YearReviewWindow({ year }: { year: number }) {
     dialog(true);
     return () => dialog(false);
   }, [dialog]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [close]);
-
   if (!review) return null;
   const f = review.fiscal;
   const queue = () => {
@@ -47,7 +42,7 @@ export function YearReviewWindow({ year }: { year: number }) {
   const replacedPlans = g.controls.plans.filter((p) => changed.includes(p.category));
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[62] grid place-items-center bg-slate-950/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label={`${year} in review`} data-testid="year-review">
+    <Modal label={`${year} in review`} onClose={close} className="pointer-events-auto fixed inset-0 z-[62] grid place-items-center bg-slate-950/60 backdrop-blur-[2px]" testId="year-review">
       <div className="glass flex max-h-[92vh] w-[880px] max-w-[96vw] flex-col rounded-3xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-600/30 px-6 pb-3 pt-5">
           <div>
@@ -132,6 +127,6 @@ export function YearReviewWindow({ year }: { year: number }) {
           <button className="btn btn-primary" disabled={!changed.length} onClick={queue} data-testid="year-queue">Queue {changed.length || ''} budget change{changed.length === 1 ? '' : 's'} &amp; continue</button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
