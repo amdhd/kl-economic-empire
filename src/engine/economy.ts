@@ -25,6 +25,7 @@ import type { AggregatedMods } from './external';
 import { post, type GovDay } from './government';
 import { incomeTaxDaily, incomeTaxUnmodelledDaily } from './income-tax';
 import { clamp, toMinor } from './util';
+import { householdBorrowingFactor, propertyInvestmentFactor } from './prudential';
 
 /** Monthly amounts are 'per average month'; daily flow = monthly × 12/365. */
 export const PER_DAY = 12 / 365;
@@ -452,7 +453,7 @@ export function monthClose(s: GameState, inflationYoY: number, unemployment: num
     );
     // Partial adjustment: plans move 30% of the way toward the target each month (60% in Boom mode).
     const speed = boom ? BOOM.planSpeed : 0.3;
-    desired[j] = (1 - speed) * sec.investmentMonthly + speed * ((sec.capital * (BASELINE.depreciation + g)) / 12);
+    desired[j] = (1 - speed) * sec.investmentMonthly + speed * ((sec.capital * (BASELINE.depreciation + g)) / 12) * (j === 'prop' ? propertyInvestmentFactor(s) : 1);
     internal[j] = sec.retained * 0.9;
   }
   hh.otherIncomeMonthly = distributed;
@@ -460,7 +461,8 @@ export function monthClose(s: GameState, inflationYoY: number, unemployment: num
   // Credit: firms' external financing need + households' borrowing demand vs bank supply
   let firmNeed = 0;
   for (const j of SECTOR_IDS) firmNeed += Math.max(0, desired[j] - internal[j]);
-  const hhDemand = bank.loansH * (HOUSEHOLD_AMORT_MONTHLY + 0.004 * confidence.creditGrowthMultiplier * clamp(1 - DEMAND.creditRate * (bank.lendingRate - BASE_LEND_RATE), 0.2, 1.6));
+  // LTV, debt-service and property-lending limits (D-151) cut the new-borrowing part, not the repayments.
+  const hhDemand = bank.loansH * (HOUSEHOLD_AMORT_MONTHLY + 0.004 * householdBorrowingFactor(s) * confidence.creditGrowthMultiplier * clamp(1 - DEMAND.creditRate * (bank.lendingRate - BASE_LEND_RATE), 0.2, 1.6));
   const firmRepay = bank.loansF * 0.01;
   const supply = creditSupply(s);
   const demandTotal = firmNeed + firmRepay + hhDemand;

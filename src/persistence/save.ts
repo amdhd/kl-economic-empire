@@ -90,6 +90,14 @@ const MIGRATIONS: Record<number, Migration> = {
     s.housing ??= initialHousing(s);
     return state;
   },
+  // v22 → v23: macroprudential tools and extra taxes (D-151). They open at their neutral settings (no cap, no buffer, no
+  // windfall or sin tax), so nothing in an existing campaign changes.
+  22: state => {
+    const s = state as unknown as GameState;
+    const fresh = initialPolicy(false);
+    for (const id of Object.keys(fresh.levers) as (keyof typeof fresh.levers)[]) s.policy.levers[id] ??= fresh.levers[id];
+    return state;
+  },
   // v21 → v22: agency-style rating (D-150). The old 0–10 score becomes a notch on the 21-step scale chosen so the trust effect is
   // unchanged (old AA → BBB+ opening); the scorecard, outlook and action log are filled in at the next month close.
   21: state => {

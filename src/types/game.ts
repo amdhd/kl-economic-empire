@@ -896,7 +896,9 @@ export type LeverId =
   // Fiscal reforms (D-114): pensions, subsidies and advanced taxes.
   | 'retirementAge' | 'pensionIndexation' | 'pensionMeansTest'
   | 'subsidyTargeting' | 'cashAid'
-  | 'topBandSurcharge' | 'personalRelief' | 'capitalGainsTax' | 'wealthTax' | 'digitalLevy' | 'propertyGainsTax' | 'transactionTax';
+  | 'topBandSurcharge' | 'personalRelief' | 'capitalGainsTax' | 'wealthTax' | 'digitalLevy' | 'propertyGainsTax' | 'transactionTax'
+  // Macroprudential tools and extra taxes (D-151).
+  | 'ltvCap' | 'dsrCap' | 'ccyb' | 'propertyCreditLimit' | 'windfallTax' | 'sinTax' | 'rpgtHoldingYears';
 
 /** A lever's current setting and its phase cycle: announced → effective → ramping → full effect. */
 export interface PolicyLever {
