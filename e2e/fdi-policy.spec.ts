@@ -54,7 +54,7 @@ test('fiscal control tab: rating readout on top, development and borrowing contr
   await startCampaign(page);
   await openPanel(page, 'reforms');
   await expect(page.getByTestId('hub-readout')).toContainText('Credit rating');
-  await expect(page.getByTestId('rating-breakdown')).toContainText('Score starts at 9');
+  await expect(page.getByTestId('rating-breakdown')).toContainText('Investment grade');
   await page.getByTestId('dev-budget').fill('60');
   await page.getByTestId('review-dev').click();
   await page.getByTestId('confirm-btn').click();

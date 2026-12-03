@@ -306,6 +306,12 @@ export interface GovMonthFlows {
   policyGrant: number; // FDI co-investment grants, AI, reskilling and green programmes (schema 9)
 }
 
+export type RatingOutlook = 'positive' | 'stable' | 'negative';
+export interface RatingFactor { id: string; label: string; value: string; notches: number; note: string }
+export interface RatingPillar { id: 'structural' | 'macro' | 'public' | 'external'; label: string; notches: number; factors: RatingFactor[] }
+/** Scorecard output: implied rating in notches (continuous) and the pillars that built it. */
+export interface RatingCard { implied: number; pillars: RatingPillar[] }
+
 export interface GovernmentState {
   ledger: { kind: keyof GovMonthFlows; amountMinor: number; balanceMinor: number }[];
   treasury: number; // sen
@@ -324,7 +330,14 @@ export interface GovernmentState {
   accruedCorporateTax: number;
   publicAssets: number; // MYR, depreciated capitalised projects
   bondYield: number;
-  creditRating: number; // 0..10 (10 = AAA)
+  /** Assigned long-term rating as a notch on the 21-step scale (0 = D … 20 = AAA, 13 = BBB+); see `engine/rating.ts` (D-150). */
+  creditRating: number;
+  /** Rating outlook and the scorecard behind it (D-150); absent in older saves until the next month close. */
+  ratingOutlook?: RatingOutlook;
+  ratingCard?: RatingCard;
+  /** Month key of the last rating action, and the log of actions (newest last, capped). */
+  ratingActionMonth?: number;
+  ratingHistory?: { monthKey: number; from: number; to: number; outlook: RatingOutlook }[];
   marketAccess: boolean;
   serviceQuality: number; // 0..1
   insolvent: boolean;

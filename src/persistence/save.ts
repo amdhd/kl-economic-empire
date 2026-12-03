@@ -90,6 +90,18 @@ const MIGRATIONS: Record<number, Migration> = {
     s.housing ??= initialHousing(s);
     return state;
   },
+  // v21 → v22: agency-style rating (D-150). The old 0–10 score becomes a notch on the 21-step scale chosen so the trust effect is
+  // unchanged (old AA → BBB+ opening); the scorecard, outlook and action log are filled in at the next month close.
+  21: state => {
+    const s = state as unknown as GameState;
+    if (s.government.ratingOutlook !== undefined) return state; // already on the notch scale
+    const toNotch = (r: number) => Math.max(0, Math.min(20, Math.round(2 * Math.floor(r) - 5)));
+    s.government.creditRating = toNotch(s.government.creditRating);
+    s.government.ratingOutlook = 'stable';
+    s.government.ratingHistory = [];
+    if (s.reactions) for (const snap of [s.reactions.opening, s.reactions.last]) if (snap) snap.creditRating = toNotch(snap.creditRating);
+    return state;
+  },
   // v20 → v21: reactive news, public figures and group polls (D-146). Display only; the snapshot starts from today's
   // settings, so the first Monday after loading reports nothing already decided and the polls measure policy from here.
   20: state => {

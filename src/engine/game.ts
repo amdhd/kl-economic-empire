@@ -1,4 +1,5 @@
 import { money } from '../utils/format';
+import { OPENING_NOTCH } from './rating';
 import { takeoverOffers } from './takeovers';
 import { rescueOffers } from './rescues';
 import { enterpriseOffers } from './private-enterprises';
@@ -53,7 +54,7 @@ import { seedRng } from './rng';
 import { klDay, klParts, klToEpochMin, monthKey } from './time';
 import { clamp, news, pushBounded, toMinor } from './util';
 
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 export const START = { year: 2027, month: 1, day: 1, hour: 8 };
 export const CAMPAIGN_MONTHS = 24;
 
@@ -137,7 +138,7 @@ function createWithProfile(seed: number, scenario: ScenarioId, profile: 'malaysi
       unpaidObligations: 0, daysInArrears: 0,
       policies: { tax: { ...BASE_TAX, household: profile === 'malaysia' ? 0 : BASE_TAX.household }, budget: { ...BASE_BUDGET }, borrowing: { cashBufferMonths: 1, maxDebtToGdp: profile === 'malaysia' ? 0.8 : 0.45 } },
       pending: [], projects: [], nextId: 1, mtd: emptyFlows(), accruedCorporateTax: 0, publicAssets: BASELINE.publicAssets,
-      bondYield: BASELINE.mgs10 + 0.004, creditRating: 9, marketAccess: true, serviceQuality: BASELINE.serviceQuality, insolvent: false,
+      bondYield: BASELINE.mgs10 + 0.004, creditRating: OPENING_NOTCH, ratingOutlook: 'stable', marketAccess: true, serviceQuality: BASELINE.serviceQuality, insolvent: false,
       resilience: 0, tourismBoost: 0, housingFactor: 1, serviceBoost: 0, mtdArrearsDays: 0, pendingEmergency: 0,
     },
     sectors,

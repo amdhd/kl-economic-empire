@@ -425,7 +425,7 @@ function Loans({ g, balance, label }: { g: GameState; balance: number; label: st
           <h4>TERMS</h4>
           <Line label="New-issue yield" value={pct(gov.bondYield, 2)} />
           <Line label="Average cost of debt" value={pct(gov.avgDebtRate, 2)} />
-          <Line label="Credit rating" value={ratingLabel(gov.creditRating)} />
+          <Line label="Credit rating" value={`${ratingLabel(gov.creditRating)} (${gov.ratingOutlook ?? 'stable'})`} />
           <Line label="Debt / GDP" value={pct(g.indicators.debtToGdp, 1)} />
           <Line label="Treasury cash" value={money(treasuryMYR(gov))} />
         </div>
