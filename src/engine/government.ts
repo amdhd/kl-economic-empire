@@ -20,6 +20,7 @@ import { PROJECT_BY_ID } from '../data/projects';
 import { infraDue, payInfra } from './infrastructure';
 import type { BudgetCategory, GameState, GovMonthFlows, GovernmentState, SectorId } from '../types/game';
 import { calibrationFor, PROPERTY_LEVY_BASE, type Vec } from './calibration';
+import { committee, INSOLVENCY_EXIT_NOTCH, INVESTMENT_GRADE, MARKET_ACCESS_NOTCH, ratingCard, ratingLabel, type RatingInputs } from './rating';
 import { assertSafeMinor, clamp, news, nowMin, pushBounded, toMinor } from './util';
 
 /** Share of capital spending booked as a public asset (the rest is leakage, design, land, overruns). */
@@ -330,7 +331,7 @@ export function refundReceipt(s: GameState, kind: keyof GovMonthFlows, amountMYR
 
 /** Clean month closes and minimum rating (BB) that end insolvency (D-136). */
 export const INSOLVENCY_EXIT_MONTHS = 6;
-export const INSOLVENCY_EXIT_RATING = 4;
+export const INSOLVENCY_EXIT_RATING = INSOLVENCY_EXIT_NOTCH;
 
 /** Month close: settle corporate tax & property levy, pay interest & principal, refinance, rate risk.
  * `otherCorporateTax` is corporate tax already posted this month outside the sector instalments (palm plantations);
@@ -378,14 +379,9 @@ export function monthCloseGovernment(s: GameState, otherCorporateTax = 0): GovMo
   const deficitFree = nationalV2(s) ? 0.045 : 0.03;
   const premium = Math.max(0.0005, 0.004 + 0.08 * Math.max(0, debtToGdp - (s.baseline.profile === 'malaysia' ? 0.65 : 0.35)) + 0.25 * Math.max(0, deficit - deficitFree) + 0.02 * arrears
     + (nationalV2(s) ? credibilityPremium(s) : 0));
-  const prevRating = gov.creditRating;
   gov.bondYield = s.external.mgs10 + premium;
-  gov.creditRating = ratingScore(s, debtToGdp, deficit, arrears);
-  if (Math.floor(gov.creditRating) < Math.floor(prevRating)) {
-    news(s, { kind: 'policy', tone: 'bad', title: `Credit rating downgraded to ${ratingLabel(gov.creditRating)}`, body: `Debt/GDP ${(debtToGdp * 100).toFixed(1)}%, deficit ${(deficit * 100).toFixed(1)}% of GDP. Borrowing costs rise.` });
-    s.policyChurn += 4;
-  }
-  gov.marketAccess = gov.creditRating >= 2 && !gov.insolvent;
+  reviewRating(s, { debtToGdp, deficit, arrears, interestToRevenue: interestToRevenue(s) });
+  gov.marketAccess = gov.creditRating >= MARKET_ACCESS_NOTCH && !gov.insolvent;
 
   // Service quality: driven by real spending on health, services & safety vs baseline, with lag.
   const cpiF = s.indicators.cpi / 100;
@@ -398,6 +394,9 @@ export function monthCloseGovernment(s: GameState, otherCorporateTax = 0): GovMo
   gov.publicAssets *= 1 - 0.03 / 12;
   if (gov.daysInArrears >= 30 && !gov.marketAccess && !gov.insolvent) {
     gov.insolvent = true;
+    gov.creditRating = Math.min(gov.creditRating, 1); // restricted default (RD); recovery takes slow upgrades
+    gov.ratingOutlook = 'negative';
+    gov.ratingActionMonth = s.scheduler.lastMonthKey;
     news(s, { kind: 'policy', tone: 'bad', title: 'KL government insolvent', body: 'The city has been in arrears for 30+ days without market access. Campaign score is capped.' });
   } else if (gov.insolvent) {
     // D-136: a government that clears its arrears and keeps them clear for six closes, with a rating back at BB, exits default.
@@ -416,29 +415,56 @@ export function monthCloseGovernment(s: GameState, otherCorporateTax = 0): GovMo
   return { flows, corporateTax, propertyLevy };
 }
 
-/** What moves the credit rating score (notches; 9 = AA before any penalty). Shared by `ratingScore` and the Fiscal control panel. */
-export function ratingBreakdown(s: GameState, debtToGdp: number, deficit: number, arrears: 0 | 1) {
-  const ratingFree = nationalV2(s) ? 0.045 : 0.025;
-  const debtFree = s.baseline.profile === 'malaysia' ? 0.6 : 0.3;
-  return {
-    debtFree, deficitFree: ratingFree,
-    debt: -15 * Math.max(0, debtToGdp - debtFree),
-    deficit: -40 * Math.max(0, deficit - ratingFree),
-    arrears: -3 * arrears,
-    credibility: nationalV2(s) ? (s.fiscal.credibility - 60) / 40 : 0,
-  };
+/** Interest paid ÷ revenue over the trailing months including the open one (D-150). */
+export function interestToRevenue(s: GameState): number {
+  const recent = s.reports.slice(-11);
+  const revenue = recent.reduce((a, r) => a + revenueOf(r.gov), 0) + revenueOf(s.government.mtd);
+  const interest = recent.reduce((a, r) => a + interestOf(r.gov), 0) + interestOf(s.government.mtd);
+  return revenue > 0 ? interest / revenue : 0;
 }
 
-/** Credit rating score 0–10 (8 = A): debt above 60% of GDP, a deficit above the free level, arrears and fiscal credibility. */
+/** Implied rating (notches, continuous) for the given fiscal position; the year review and Fiscal tab use it for "what if". */
 export function ratingScore(s: GameState, debtToGdp: number, deficit: number, arrears: 0 | 1): number {
-  const b = ratingBreakdown(s, debtToGdp, deficit, arrears);
-  return clamp(9 + b.debt + b.deficit + b.arrears + b.credibility, 0, 10);
+  return ratingCard(s, { debtToGdp, deficit, arrears, interestToRevenue: interestToRevenue(s) }).implied;
 }
 
-export function ratingLabel(r: number): string {
-  const labels = ['D', 'CC', 'CCC', 'B', 'BB', 'BBB−', 'BBB', 'BBB+', 'A', 'AA', 'AAA'];
-  return labels[clamp(Math.floor(r), 0, 10)];
+/**
+ * Month-close rating review (D-150): score the four pillars, let the committee decide, announce actions and outlook changes.
+ * The first review of a campaign (or of an older save) adopts the implied rating without an announcement.
+ */
+function reviewRating(s: GameState, inputs: RatingInputs): void {
+  const gov = s.government;
+  const card = ratingCard(s, inputs);
+  const key = s.scheduler.lastMonthKey;
+  const first = gov.ratingCard === undefined && gov.ratingHistory === undefined;
+  const prevOutlook = gov.ratingOutlook ?? 'stable';
+  gov.ratingCard = card;
+  gov.ratingHistory ??= [];
+  // The opening rating counts as the latest action, so a campaign is not re-rated in its first quarter unless it defaults.
+  if (first) gov.ratingActionMonth = key;
+  const monthsSince = gov.ratingActionMonth === undefined ? 99 : key - gov.ratingActionMonth;
+  const c = committee(gov.creditRating, card.implied, monthsSince, inputs.arrears === 1, prevOutlook);
+  gov.ratingOutlook = c.outlook;
+  if (c.moved) {
+    const from = gov.creditRating;
+    gov.creditRating = c.rating;
+    gov.ratingActionMonth = key;
+    gov.ratingHistory = [...(gov.ratingHistory ?? []), { monthKey: key, from, to: c.rating, outlook: c.outlook }].slice(-24);
+    const down = c.step < 0;
+    const grade = from >= INVESTMENT_GRADE !== c.rating >= INVESTMENT_GRADE ? (down ? ' It is now below investment grade.' : ' It is back to investment grade.') : '';
+    const weakest = [...card.pillars].sort((x, y) => x.notches - y.notches)[0];
+    news(s, {
+      kind: 'policy', tone: down ? 'bad' : 'good',
+      title: `Rating ${down ? 'downgraded' : 'upgraded'} to ${ratingLabel(c.rating)} (${c.outlook} outlook)`,
+      body: `${down ? 'The agency cites' : 'The agency credits'} ${down ? weakest.label.toLowerCase() : [...card.pillars].sort((x, y) => y.notches - x.notches)[0].label.toLowerCase()}; debt ${(inputs.debtToGdp * 100).toFixed(1)}% and deficit ${(inputs.deficit * 100).toFixed(1)}% of GDP.${grade} ${down ? 'Borrowing costs rise.' : ''} (Fictional agency.)`.replace(/\s+/g, ' ').trim(),
+    });
+    if (down) s.policyChurn += 4;
+  } else if (c.outlook !== prevOutlook && c.outlook !== 'stable') {
+    news(s, { kind: 'policy', tone: c.outlook === 'negative' ? 'bad' : 'good', title: `Rating outlook revised to ${c.outlook}`, body: `${ratingLabel(gov.creditRating)} is affirmed. The agency sees a likelier ${c.outlook === 'negative' ? 'downgrade' : 'upgrade'} over the next 12 months if conditions persist. (Fictional agency.)` });
+  }
 }
+
+export { ratingLabel };
 
 export function applyDuePolicies(s: GameState): void {
   const gov = s.government;

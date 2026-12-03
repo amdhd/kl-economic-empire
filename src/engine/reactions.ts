@@ -287,7 +287,7 @@ export function groupPolls(s: GameState): Record<PollGroup, PollResult> {
       ['Productivity programme', 3 * lv('buildProductivity')],
     ]),
     investors: make({ trust: 0.4, stability: 0.6 }, [
-      ['Credit rating', 3 * (Math.floor(s.government.creditRating) - o.creditRating)],
+      ['Credit rating', 1.5 * (Math.floor(s.government.creditRating) - o.creditRating)],
       ['Ringgit', clamp(30 * Math.log(o.fx / s.external.myrPerUsd), -10, 10)],
       ['Hub regimes', hubs],
       ['Capital controls', (lv('hotMoneyControls') > 0 ? -8 : 0) - 10 * lv('exportConversion') / 0.75],

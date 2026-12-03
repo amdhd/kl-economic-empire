@@ -1,4 +1,4 @@
-import { debtMYR, treasuryMYR } from '../../engine/government';
+import { debtMYR, ratingLabel, treasuryMYR } from '../../engine/government';
 import { computeScore } from '../../engine/indicators';
 import { navMYR } from '../../engine/sovereign-fund';
 import { useGameState, useGame } from '../../store/game-store';
@@ -37,6 +37,4 @@ export function StatsStrip() {
   );
 }
 
-export function ratingOf(r: number) {
-  return ['D', 'CC', 'CCC', 'B', 'BB', 'BBB−', 'BBB', 'BBB+', 'A', 'AA', 'AAA'][Math.max(0, Math.min(10, Math.floor(r)))];
-}
+export const ratingOf = ratingLabel;

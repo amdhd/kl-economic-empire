@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { DEVELOPMENT_ANNUAL0 } from '../../data/world';
 import type { Command } from '../../engine/game';
-import { newIssueCoupon, ratingBreakdown, ratingLabel, treasuryMYR } from '../../engine/government';
+import { fiscalAnchors } from '../../engine/rating';
+import { newIssueCoupon, ratingLabel, treasuryMYR } from '../../engine/government';
 import { formatKL } from '../../engine/time';
 import { useGame, useGameState, type PanelId } from '../../store/game-store';
 import { money, pct } from '../../utils/format';
@@ -13,8 +14,7 @@ import { Fuel, Petronas } from './OilPanel';
 import { CommodityPolicySection } from './CommoditiesPanel';
 import { TradePolicySection } from './TradePanel';
 import { SectorReliefAndPlans } from './ControlsPanel';
-
-const notch = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+import { RatingScorecard } from './RatingScorecard';
 
 /** Every control that moves the credit rating, the deficit or the cost of debt, with the readout pinned on top (D-115). */
 export function FiscalControlHub() {
@@ -30,24 +30,22 @@ export function FiscalControlHub() {
   const [amt, setAmt] = useState(1000);
   const [review, setReview] = useState<{ cmd: Command; title: string; body: string } | null>(null);
   const deficit = last?.deficit ?? g.indicators.deficitToGdp;
-  const rb = ratingBreakdown(g, g.indicators.debtToGdp, deficit, gov.mtdArrearsDays > 0 ? 1 : 0);
+  const rb = fiscalAnchors(g);
   const go = (id: PanelId) => () => useGame.getState().setPanel(id);
   return <div className="space-y-3" data-testid="fiscal-hub">
     <div className="sticky -top-4 z-10 -mx-4 -mt-4 border-b border-slate-700/60 bg-slate-950/90 px-4 py-2 backdrop-blur" data-testid="hub-readout">
       <div className="grid grid-cols-5 gap-3">
-        <Stat label="Credit rating" value={ratingLabel(gov.creditRating)} sub={gov.marketAccess ? `score ${gov.creditRating.toFixed(2)}` : 'NO market access'} tone={gov.marketAccess ? undefined : 'down'} />
+        <Stat label="Credit rating" value={ratingLabel(gov.creditRating)} sub={gov.marketAccess ? `${gov.ratingOutlook ?? 'stable'} outlook` : 'NO market access'} tone={gov.marketAccess ? undefined : 'down'} />
         <Stat label="Debt / GDP" value={pct(g.indicators.debtToGdp, 1)} sub={`rating-free to ${pct(rb.debtFree, 0)}`} />
         <Stat label="Deficit · 12 mo" value={pct(deficit, 2)} sub={`rating-free to ${pct(rb.deficitFree, 1)}`} />
         <Stat label="New-issue yield" value={pct(newIssueCoupon(g), 2)} sub={`avg cost ${pct(gov.avgDebtRate, 2)}`} />
         <Stat label="Credibility" value={`${f.credibility.toFixed(0)}/100`} sub="fiscal rules" />
       </div>
     </div>
-    <Section title="What moves the rating">
-      <p className="text-[12px] leading-snug text-slate-300" data-testid="rating-breakdown">
-        Score starts at 9 (AA). Debt above {pct(rb.debtFree, 0)} of GDP: <b>{notch(rb.debt)}</b> · deficit above {pct(rb.deficitFree, 1)}: <b>{notch(rb.deficit)}</b> · fiscal-rule credibility: <b>{notch(rb.credibility)}</b> · unpaid bills: <b>{notch(rb.arrears)}</b>. Each whole notch changes the label; a score below 2 closes the bond market. The bond yield adds a premium for debt above {g.baseline.profile === 'malaysia' ? '65%' : '35%'} of GDP and for deficits above {pct(nationalDeficitFree(g), 1)}.
-        Everything below changes one of these: spending and development lower or raise the deficit, taxes and the new levers move revenue, borrowing terms move debt cost and the cash buffer.
-      </p>
-    </Section>
+    <RatingScorecard />
+    <p className="text-[12px] leading-snug text-slate-300">
+      The bond yield adds a premium for debt above {g.baseline.profile === 'malaysia' ? '65%' : '35%'} of GDP and for deficits above {pct(nationalDeficitFree(g), 1)}. Everything below changes one of the scorecard lines: spending and development lower or raise the deficit, taxes and the levers move revenue, borrowing terms move interest cost and the cash buffer.
+    </p>
     <Section title="Development expenditure · effective tomorrow">
       <label className="block text-[12px]">Federal development programme · RM{dev.toFixed(0)}bn a year <span className="text-slate-400">(in force RM{(f.developmentAnnual / 1e9).toFixed(1)}bn; Budget 2027 estimate RM{(DEVELOPMENT_ANNUAL0 / 1e9).toFixed(1)}bn)</span>
         <input type="range" min={0} max={160} step={1} value={dev} onChange={e => setDev(Number(e.target.value))} aria-label="Development expenditure" data-testid="dev-budget" />
@@ -64,7 +62,7 @@ export function FiscalControlHub() {
         <label><div className="mb-1 flex justify-between"><span>Debt cap</span><b className="num">{pct(cap, 0)} of GDP</b></div>
           <input type="range" min={0.1} max={0.8} step={0.05} value={cap} onChange={e => setCap(Number(e.target.value))} aria-label="Debt cap" /></label>
       </div>
-      <p className="mt-1 text-[11.5px] text-slate-400">A bigger buffer means more borrowing now and a safer cash position; a lower cap stops bond issues sooner and can leave bills unpaid, which costs 3 rating notches.</p>
+      <p className="mt-1 text-[11.5px] text-slate-400">A bigger buffer means more borrowing now and a safer cash position; a lower cap stops bond issues sooner and can leave bills unpaid, which is a default signal (−6 notches on the public-finance pillar).</p>
       <button className="btn mt-2" data-testid="hub-apply-borrowing" disabled={buf === gov.policies.borrowing.cashBufferMonths && cap === gov.policies.borrowing.maxDebtToGdp} onClick={() => command({ type: 'setBorrowing', patch: { cashBufferMonths: buf, maxDebtToGdp: cap } })}>Apply rule</button>
     </Section>
     <Section title="Debt maturity & refinancing">

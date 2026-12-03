@@ -28,7 +28,7 @@ export function DebtPanel() {
         <Stat label="Treasury" value={money(treasuryMYR(gov))} />
         <Stat label="Debt" value={money(debtMYR(gov))} sub={`${pct(g.indicators.debtToGdp)} of GDP`} />
         <Stat label="New-issue yield" value={pct(newIssueCoupon(g), 2)} sub={`avg cost ${pct(gov.avgDebtRate, 2)}`} />
-        <Stat label="Credit rating" value={ratingLabel(gov.creditRating)} sub={gov.marketAccess ? 'market access' : 'NO market access'} tone={gov.marketAccess ? undefined : 'down'} />
+        <Stat label="Credit rating" value={ratingLabel(gov.creditRating)} sub={gov.marketAccess ? `${gov.ratingOutlook ?? 'stable'} outlook` : 'NO market access'} tone={gov.marketAccess ? undefined : 'down'} />
         <Stat label="Interest (last mo.)" value={last ? money(last.gov.interest) : '—'} />
         <Stat label="Public assets" value={money(gov.publicAssets)} sub="depreciated infrastructure" />
         <Stat label="Unpaid obligations" value={money(gov.unpaidObligations)} tone={gov.unpaidObligations > 1e6 ? 'down' : undefined} sub={gov.daysInArrears ? `${gov.daysInArrears} days in arrears` : 'none'} />
