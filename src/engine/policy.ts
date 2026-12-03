@@ -10,7 +10,7 @@ import { fiscalFx, householdTaxDaily } from './fiscal-levers';
 import { clamp, news, pushBounded } from './util';
 import { daysInMonth, klDayStartMin, klParts } from './time';
 
-export type LeverGroup = 'ai' | 'fdi' | 'labour' | 'capital' | 'green' | 'hub' | 'pension' | 'subsidy' | 'tax';
+export type LeverGroup = 'ai' | 'fdi' | 'labour' | 'capital' | 'green' | 'hub' | 'pension' | 'subsidy' | 'tax' | 'prudential';
 export interface LeverSpec {
   group: LeverGroup;
   label: string;
@@ -96,6 +96,22 @@ export const LEVERS: Record<LeverId, LeverSpec> = {
     cycle: 'Taxes profits on property resold quickly. Fewer sales happen, and sellers pass part into prices and rents. Cools speculation at the cost of a little more housing inflation.' },
   transactionTax: { group: 'tax', label: 'Financial-transaction tax on equity, bond and FX trades', kind: 'slider', min: 0, max: 0.005, step: 0.0005, initial: 0, unit: 'rate', timing: 'tomorrow', rampDays: 60,
     cycle: 'A small charge on each trade. Trading volume migrates abroad as the rate rises, financial firms pass half into fees and prices, and the ringgit and investment climate weaken.' },
+  // Macroprudential tools (D-151): what BNM uses to cool credit and housing without moving the OPR.
+  ltvCap: { group: 'prudential', label: 'Maximum loan-to-value on housing loans', kind: 'slider', min: 0.6, max: 1, step: 0.05, initial: 1, unit: 'share', timing: 'tomorrow', rampDays: 90,
+    cycle: 'Banks must ask for bigger deposits. New household borrowing slows, house prices drift lower and household defaults fall. First-time buyers are locked out, so approval falls, and construction and household spending weaken.' },
+  dsrCap: { group: 'prudential', label: 'Debt-service-to-income cap on household borrowers', kind: 'slider', min: 0.3, max: 0.8, step: 0.05, initial: 0.8, unit: 'share', timing: 'tomorrow', rampDays: 90,
+    cycle: 'Borrowers whose repayments are too large a share of income are refused. Household credit growth slows, defaults fall and house prices cool a little; lower-income households and young buyers lose access.' },
+  ccyb: { group: 'prudential', label: 'Countercyclical capital buffer on banks', kind: 'slider', min: 0, max: 0.025, step: 0.0025, initial: 0, unit: 'rate', timing: 'nextMonth', rampDays: 180,
+    cycle: 'Banks hold more capital, so loans cost a little more and less credit is created. The buffer is released automatically when defaults jump, which softens a credit crunch; this makes it a boom-time tool, built up before a bust.' },
+  propertyCreditLimit: { group: 'prudential', label: 'Cap on property and speculative-asset lending', kind: 'slider', min: 0, max: 0.5, step: 0.05, initial: 0, unit: 'share', timing: 'tomorrow', rampDays: 60,
+    cycle: 'Share of new lending to property developers and speculators that banks must refuse. House prices cool and speculative building slows, at the price of slower property-sector investment and capacity growth.' },
+  // Extra taxes (D-151).
+  windfallTax: { group: 'tax', label: 'Windfall (excess-profit) tax on sector profits above 125% of the opening level', kind: 'slider', min: 0, max: 0.5, step: 0.05, initial: 0, unit: 'rate', timing: 'tomorrow', rampDays: 60,
+    cycle: 'Charges a share of profit above 125% of each sector\'s opening level, so it raises little in normal times and a lot in a boom. Firms pass half into prices, and investors and the investment climate take it badly. Popular with voters.' },
+  sinTax: { group: 'tax', label: 'Excise on tobacco, alcohol and sugary drinks (extra rate)', kind: 'slider', min: 0, max: 0.5, step: 0.05, initial: 0, unit: 'rate', timing: 'nextMonth', rampDays: 30,
+    cycle: 'An extra rate on sin goods sold by the consumer sector. Consumption and receipts fall as illicit trade grows, retailers pass half into prices, and the burden falls on lower-income households (inequality rises a little).' },
+  rpgtHoldingYears: { group: 'tax', label: 'Property-gains tax: holding period taxed (years from purchase)', kind: 'slider', min: 0, max: 5, step: 1, initial: 0, unit: 'years', timing: 'nextMonth', rampDays: 90,
+    cycle: 'Widens the property-gains tax to sales within this many years of purchase (0 = quick resales only). More gains are taxed and speculation is cooled, so house prices ease a little; it only matters while the property-gains tax rate is above zero.' },
 };
 export const LEVER_IDS = Object.keys(LEVERS) as LeverId[];
 

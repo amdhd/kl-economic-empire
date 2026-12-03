@@ -4,6 +4,8 @@ import { leverRampDays } from '../../data/boom';
 import { overallAttractiveness } from '../../engine/fdi';
 import { ageingMismatch, pensionSavingShare, subsidyCut } from '../../engine/fiscal-levers';
 import { fuelPriceIndex } from '../../engine/world';
+import { BASE_NPL } from '../../engine/banks';
+import { prudentialSummary } from '../../engine/prudential';
 import { leverEstimate } from '../../engine/policy-preview';
 import type { LeverId } from '../../types/game';
 import { useGame, useGameState, type PanelId } from '../../store/game-store';
@@ -23,9 +25,10 @@ export const GROUPS: { id: LeverGroup; title: string }[] = [
   { id: 'pension', title: 'Pensions & ageing' },
   { id: 'subsidy', title: 'Subsidies & targeted aid' },
   { id: 'tax', title: 'Advanced taxes' },
+  { id: 'prudential', title: 'Financial stability: macroprudential tools (BNM style)' },
 ];
 /** The groups shown in the Policy window and in the Money & debt window (D-114). */
-const POLICY_GROUPS: LeverGroup[] = ['ai', 'fdi', 'capital', 'hub', 'green'];
+const POLICY_GROUPS: LeverGroup[] = ['ai', 'fdi', 'capital', 'prudential', 'hub', 'green'];
 export const FISCAL_GROUPS: LeverGroup[] = ['pension', 'subsidy', 'tax', 'labour'];
 const OTHER: { id: PanelId; label: string }[] = [
   { id: 'finance', label: 'Taxes & budget (Finances window)' }, { id: 'controls', label: 'Sector relief, ministry plans, FX band' },
@@ -70,6 +73,7 @@ export function LeverPanel({ groups, title, subtitle, intro, width = 760 }: { gr
     pension: `Pension bill ${money(p.lastMonth.pensionSaved)} lower last month (${pct(pensionSavingShare(g), 1)} of the transfers line now). Extra structural unemployment +${(ageingMismatch(g) * 100).toFixed(2)}pp.`,
     subsidy: `Subsidy bill ${money(p.lastMonth.subsidySaved)} lower last month (${pct(subsidyCut(g), 1)} of the fuel and food bills now); targeted cash aid paid ${money(p.lastMonth.cashAid)}. Pump-price index ${(fuelPriceIndex(g) * 100).toFixed(1)} (opening = 100).`,
     tax: `New-tax receipts last month ${money(p.lastMonth.reformTax)}. Investment climate ${overallAttractiveness(g).toFixed(0)}/100; Gini ${g.indicators.gini.toFixed(3)}; approval ${g.indicators.approval.toFixed(0)}/100. ${g.baseline.pit ? '' : 'The income-tax levers need the progressive income tax of new Malaysia campaigns.'}`,
+    prudential: `Household borrowing growth ${pct(prudentialSummary(g, BASE_NPL).borrowingFactor, 0)} of normal; house-price pressure ${pct(prudentialSummary(g, BASE_NPL).housingFactor - 1, 1, true)}; defaults ${(prudentialSummary(g, BASE_NPL).defaultRelief * 100).toFixed(2)}pp a month lower. Bank buffer in force ${pct(prudentialSummary(g, BASE_NPL).ccybInForce, 2)}${prudentialSummary(g, BASE_NPL).ccybReleased ? ' (released)' : ''}. House price index ${(g.housing?.index ?? 100).toFixed(0)}, bank defaults ${(g.bank.nplRate * 100).toFixed(2)}% a month.`,
     green: `Emissions ${(p.emissionsIndex * 100).toFixed(1)} (opening output mix = 100), abatement ${pct(abatement(g))}. Carbon tax last month ${money(p.lastMonth.carbonTax)}; green grants ${money(p.lastMonth.greenGrants)}.`,
   };
   return (

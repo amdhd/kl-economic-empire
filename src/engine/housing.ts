@@ -4,6 +4,7 @@
 import { BASE_TAX } from '../data/economic-baseline';
 import { fdiToGdp } from './fdi';
 import { clamp } from './util';
+import { housingCreditFactor } from './prudential';
 import type { GameState, HousingState } from '../types/game';
 
 export const HOUSING = {
@@ -55,7 +56,8 @@ export function housingFairValue(s: GameState): number {
     scarcity += HOUSING.scarcityLoad * (net.load / net.capacity - h.loadRef);
   }
   scarcity = clamp(scarcity, HOUSING.scarcityRange[0], HOUSING.scarcityRange[1]);
-  return clamp(100 * income * jobs * rates * levy * fdi * (1 + scarcity), HOUSING.bounds[0], HOUSING.bounds[1]);
+  // Macroprudential limits (D-151) shrink the bids; the factor is 1 while no tool is in force.
+  return clamp(100 * income * jobs * rates * levy * fdi * (1 + scarcity) * (s.policy?.enabled ? housingCreditFactor(s) : 1), HOUSING.bounds[0], HOUSING.bounds[1]);
 }
 
 /** Monthly close: move the index a damped step toward fair value. */

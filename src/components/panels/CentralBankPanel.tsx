@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { BILLS_MAX_SHARE, CREDIBILITY_START, OPR_MAX, OPR_MIN, QE_MAX_SHARE, SRR_MAX, SRR_MIN } from '../../engine/central-bank';
+import { BASE_NPL } from '../../engine/banks';
+import { prudentialSummary } from '../../engine/prudential';
 import { goldIndex, goldValueUsdMinor, maxMonthlyUsd, totalReservesUsd } from '../../engine/reserves';
 import { formatKL, klParts, klToEpochMin } from '../../engine/time';
 import { useGame, useGameState } from '../../store/game-store';
@@ -40,6 +42,18 @@ export function CentralBankPanel() {
         <Stat label="MYR float" value={money(cb.myrCash / 100)} sub="BNM’s own ringgit" />
       </div>
 
+      {g.policy.enabled && (() => {
+        const m = prudentialSummary(g, BASE_NPL);
+        return <Section title="Financial stability · macroprudential tools" right={<button className="btn !px-2 !py-1 !text-[12px]" onClick={() => useGame.getState().setPanel('decisions')} data-testid="open-prudential">Open the tools</button>}>
+          <div className="grid grid-cols-4 gap-3" data-testid="prudential-readout">
+            <Stat label="Max loan-to-value" value={pct(m.ltv, 0)} sub={m.ltv < 1 ? 'cap in force' : 'no cap'} />
+            <Stat label="Debt-service cap" value={pct(m.dsr, 0)} sub={m.dsr < 0.8 ? 'cap in force' : 'no cap'} />
+            <Stat label="Capital buffer" value={pct(m.ccybInForce, 2)} sub={m.ccybReleased ? 'released (defaults up)' : m.ccyb > 0 ? 'in force' : 'none'} />
+            <Stat label="House price index" value={(g.housing?.index ?? 100).toFixed(0)} sub={`defaults ${(g.bank.nplRate * 100).toFixed(2)}% a month`} />
+          </div>
+          <p className="mt-2 text-[12px] text-slate-400">What BNM uses to cool credit and house prices without moving the OPR: {m.anyActive ? `household borrowing growth is ${pct(m.borrowingFactor, 0)} of normal and house-price pressure ${pct(m.housingFactor - 1, 1, true)} now.` : 'none is in force. Set the caps and the capital buffer in Policy decisions; each phases in over months and costs growth and approval.'}</p>
+        </Section>;
+      })()}
       <p className="text-[12px] text-slate-400">The policy rate (OPR) and the bank reserve rule (SRR) are set in Money & debt, Fiscal control, beside the debt costs they move.</p>
 
       <Section title="1 · Bond buying (QE) and selling (QT)">

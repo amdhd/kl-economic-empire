@@ -4,7 +4,8 @@ import { calibrationFor } from './calibration';
 import { SECTOR_IDS, SECTORS } from '../data/economic-baseline';
 import type { GameState, LeverId, TaxPolicy } from '../types/game';
 import { PENSION_SHARE, SUBSIDY_TARGET_SAVING, subsidyCut, taxYield } from './fiscal-levers';
-import { LEVERS } from './policy';
+import { LEVERS, leverValue } from './policy';
+import { excessProfitAnnual } from './prudential';
 import { fuelSubsidyDaily, wheatSubsidyDaily } from './world';
 import { CREDIT_SPEND, PROPERTY_LEVY_BASE, SURCHARGE_BASE_SHARE } from './calibration';
 import { exportIndex, householdDemand, PER_DAY } from './economy';
@@ -50,8 +51,21 @@ export function leverEstimate(s: GameState, id: LeverId, value: number): number 
       const bill = (fuelSubsidyDaily(s) + wheatSubsidyDaily(s)) * 365 / Math.max(1e-9, 1 - subsidyCut(s));
       return bill * SUBSIDY_TARGET_SAVING * (value - opening);
     }
-    case 'capitalGainsTax': case 'wealthTax': case 'digitalLevy': case 'propertyGainsTax': case 'transactionTax':
+    case 'capitalGainsTax': case 'wealthTax': case 'digitalLevy': case 'transactionTax': case 'sinTax':
       return taxYield(gdp, s.households.equityIndex, id, value) - taxYield(gdp, s.households.equityIndex, id, opening);
+    case 'propertyGainsTax': {
+      const holding = leverValue(s, 'rpgtHoldingYears');
+      return taxYield(gdp, s.households.equityIndex, id, value, holding) - taxYield(gdp, s.households.equityIndex, id, opening, holding);
+    }
+    case 'rpgtHoldingYears': {
+      const pgt = leverValue(s, 'propertyGainsTax');
+      return taxYield(gdp, s.households.equityIndex, 'propertyGainsTax', pgt, value) - taxYield(gdp, s.households.equityIndex, 'propertyGainsTax', pgt, opening);
+    }
+    case 'windfallTax': {
+      // Receipts at full effect on last month's profits above the threshold, after avoidance.
+      const at = (r: number) => SECTOR_IDS.reduce((a, j) => a + r * excessProfitAnnual(s, j) * (1 - Math.min(0.4, 0.6 * r)), 0);
+      return at(value) - at(opening);
+    }
     case 'topBandSurcharge': case 'personalRelief': {
       if (!s.baseline.pit) return null;
       const wages = householdDemand(s, s.government.policies.budget.transfers * PER_DAY).wages;
