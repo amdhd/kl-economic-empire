@@ -16,7 +16,7 @@ export const COOLDOWN_DAYS = { overheat: 42, housing: 60, monthly: 90 };
 /** Thresholds for condition stories (ASSUMPTION: chosen so stories are notable, not weekly noise). */
 export const THRESHOLDS = { overheatUtil: 1.15, housing3m: 0.06, inflationHigh: 0.04, inflationNegative: -0.005, jobsRise: 0.003, jobsTight: 0.025, fxMove: 0.03, marketMove: 0.08, approvalFall: 4, approvalLow: 40 };
 
-const LEVERS_WATCHED: LeverId[] = ['minimumWage', 'workerLevy', 'workerFreeze', 'cashAid', 'subsidyTargeting', 'topBandSurcharge', 'wealthTax', 'capitalGainsTax', 'carbonTax', 'hqRegime', 'financialHub', 'goldenVisa', 'freeZones', 'buildProductivity', 'personalRelief', 'hotMoneyControls', 'exportConversion', 'transactionTax', 'aiAdoptionCredit'];
+const LEVERS_WATCHED: LeverId[] = ['minimumWage', 'workerLevy', 'workerFreeze', 'cashAid', 'subsidyTargeting', 'topBandSurcharge', 'wealthTax', 'capitalGainsTax', 'carbonTax', 'hqRegime', 'financialHub', 'goldenVisa', 'freeZones', 'buildProductivity', 'personalRelief', 'hotMoneyControls', 'exportConversion', 'transactionTax', 'aiAdoptionCredit', 'ltvCap', 'dsrCap', 'ccyb', 'propertyCreditLimit', 'windfallTax', 'sinTax', 'withholdingTax', 'glcDividendLevy', 'amlAct', 'depositInsuranceLimit', 'resolutionAct'];
 
 export function reactionSnapshot(s: GameState): ReactionSnapshot {
   const levers: Partial<Record<LeverId, number>> = {};
@@ -130,6 +130,20 @@ function policyStories(prev: ReactionSnapshot, now: ReactionSnapshot): Story[] {
   const tt0 = top(prev), tt1 = top(now);
   if (Math.abs(tt1 - tt0) >= 0.05) out.push({ topic: `topTaxes:${tt1 > tt0 ? 'up' : 'down'}`, kind: 'policy', tone: 'neutral', title: `Taxes on top earners and wealth ${tt1 > tt0 ? 'raised' : 'cut'}: ${summary(`topTaxes:${tt1 > tt0 ? 'up' : 'down'}`)}`, vars: {} });
   if (lv('carbonTax', now) - lv('carbonTax', prev) >= 5) out.push(policyStory('carbonTax:up', 'Carbon tax', `RM${rm(lv('carbonTax', prev))}/t`, `RM${rm(lv('carbonTax', now))}/t`, true));
+  // Macroprudential tools, extra taxes and financial regulation (D-152). A saved snapshot without a lever reads 0 here, so "previous" must be set.
+  const tighter = (lv('ltvCap', prev) > 0 && lv('ltvCap', now) < lv('ltvCap', prev)) || (lv('dsrCap', prev) > 0 && lv('dsrCap', now) < lv('dsrCap', prev))
+    || lv('propertyCreditLimit', now) > lv('propertyCreditLimit', prev) || lv('ccyb', now) > lv('ccyb', prev);
+  if (tighter) out.push({ topic: 'prudential:tighter', kind: 'policy', tone: 'neutral', title: `Banks told to lend more carefully: ${summary('prudential:tighter')}`, vars: {} });
+  if (lv('windfallTax', now) - lv('windfallTax', prev) >= 0.05) out.push({ topic: 'windfall:on', kind: 'policy', tone: 'neutral', title: `Windfall profits taxed: ${summary('windfall:on')}`, vars: {} });
+  if (lv('sinTax', now) - lv('sinTax', prev) >= 0.05) out.push({ topic: 'sinTax:up', kind: 'policy', tone: 'neutral', title: `Tobacco, alcohol and sugary-drink taxes raised: ${summary('sinTax:up')}`, vars: {} });
+  if (lv('withholdingTax', now) - lv('withholdingTax', prev) >= 0.01) out.push({ topic: 'withholding:on', kind: 'policy', tone: 'neutral', title: `Tax on foreign portfolio income: ${summary('withholding:on')}`, vars: {} });
+  if (lv('glcDividendLevy', now) - lv('glcDividendLevy', prev) >= 0.05) out.push({ topic: 'glcLevy:on', kind: 'policy', tone: 'neutral', title: `Levy on government-linked company dividends: ${summary('glcLevy:on')}`, vars: {} });
+  if (lv('amlAct', now) > 0 && lv('amlAct', prev) === 0) out.push({ topic: 'aml:act', kind: 'policy', tone: 'neutral', title: `New anti-money-laundering act: ${summary('aml:act')}`, vars: {} });
+  if (lv('resolutionAct', now) > 0 && lv('resolutionAct', prev) === 0) out.push({ topic: 'resolution:act', kind: 'policy', tone: 'neutral', title: `Bank resolution act passed: ${summary('resolution:act')}`, vars: {} });
+  if (lv('depositInsuranceLimit', prev) > 0 && Math.abs(lv('depositInsuranceLimit', now) - lv('depositInsuranceLimit', prev)) >= 50_000) {
+    const up = lv('depositInsuranceLimit', now) > lv('depositInsuranceLimit', prev);
+    out.push({ topic: `deposit:${up ? 'up' : 'down'}`, kind: 'policy', tone: 'neutral', title: `Deposit insurance ${up ? 'raised' : 'cut'} to RM${rm(lv('depositInsuranceLimit', now))}: ${summary(`deposit:${up ? 'up' : 'down'}`)}`, vars: {} });
+  }
   const hubOn = (['hqRegime', 'financialHub', 'goldenVisa', 'freeZones'] as LeverId[]).find((id) => lv(id, now) > 0 && lv(id, prev) === 0);
   if (hubOn) out.push({ topic: 'hub:on', kind: 'policy', tone: 'neutral', title: `New ${HUB_LABEL[hubOn]}: ${summary('hub:on')}`, vars: {} });
   if (lv('buildProductivity', now) - lv('buildProductivity', prev) >= 0.1) out.push(policyStory('buildProductivity:up', 'Construction productivity programme', pctText(lv('buildProductivity', prev), 0), pctText(lv('buildProductivity', now), 0), true));

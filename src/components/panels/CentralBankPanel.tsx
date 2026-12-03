@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { BILLS_MAX_SHARE, CREDIBILITY_START, OPR_MAX, OPR_MIN, QE_MAX_SHARE, SRR_MAX, SRR_MIN } from '../../engine/central-bank';
 import { BASE_NPL } from '../../engine/banks';
 import { prudentialSummary } from '../../engine/prudential';
+import { currentCoverage } from '../../engine/regulation';
+import { leverValue } from '../../engine/policy';
 import { goldIndex, goldValueUsdMinor, maxMonthlyUsd, totalReservesUsd } from '../../engine/reserves';
 import { formatKL, klParts, klToEpochMin } from '../../engine/time';
 import { useGame, useGameState } from '../../store/game-store';
@@ -50,6 +52,12 @@ export function CentralBankPanel() {
             <Stat label="Debt-service cap" value={pct(m.dsr, 0)} sub={m.dsr < 0.8 ? 'cap in force' : 'no cap'} />
             <Stat label="Capital buffer" value={pct(m.ccybInForce, 2)} sub={m.ccybReleased ? 'released (defaults up)' : m.ccyb > 0 ? 'in force' : 'none'} />
             <Stat label="House price index" value={(g.housing?.index ?? 100).toFixed(0)} sub={`defaults ${(g.bank.nplRate * 100).toFixed(2)}% a month`} />
+          </div>
+          <div className="mt-3 grid grid-cols-4 gap-3" data-testid="regulation-readout">
+            <Stat label="AML / FATF score" value={`${g.regulation.amlIndex.toFixed(0)}/100`} sub={g.regulation.greyListed ? 'GREY LIST' : g.regulation.amlIndex < 53 ? 'at risk' : 'in good standing'} tone={g.regulation.greyListed ? 'down' : undefined} />
+            <Stat label="Deposits insured" value={pct(currentCoverage(g), 0)} sub={`limit RM${leverValue(g, 'depositInsuranceLimit').toLocaleString('en-US')}`} />
+            <Stat label="Deposit-insurance fund" value={money(g.regulation.depositFund)} sub={leverValue(g, 'resolutionAct') > 0.5 ? 'resolution act in force' : 'no resolution act'} />
+            <Stat label="Bank stress" value={pct(g.regulation.stress, 0)} sub={`rescues paid ${money(g.regulation.bailouts)}`} tone={g.regulation.stress > 0.3 ? 'down' : undefined} />
           </div>
           <p className="mt-2 text-[12px] text-slate-400">What BNM uses to cool credit and house prices without moving the OPR: {m.anyActive ? `household borrowing growth is ${pct(m.borrowingFactor, 0)} of normal and house-price pressure ${pct(m.housingFactor - 1, 1, true)} now.` : 'none is in force. Set the caps and the capital buffer in Policy decisions; each phases in over months and costs growth and approval.'}</p>
         </Section>;

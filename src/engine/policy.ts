@@ -6,7 +6,7 @@ import { SECTOR_IDS } from '../data/economic-baseline';
 import type { GameState, LeverId, PolicyLever, PolicyState, SectorId } from '../types/game';
 import { boomOn, leverRampDays } from '../data/boom';
 import { post } from './government';
-import { fiscalFx, householdTaxDaily } from './fiscal-levers';
+import { fiscalFx, householdTaxDaily, taxYield } from './fiscal-levers';
 import { clamp, news, pushBounded } from './util';
 import { daysInMonth, klDayStartMin, klParts } from './time';
 
@@ -19,7 +19,7 @@ export interface LeverSpec {
   max: number;
   step: number;
   initial: number;
-  unit: 'RMbnYr' | 'share' | 'RMmonth' | 'RMyear' | 'RMt' | 'toggle' | 'years' | 'rate' | 'RMrelief';
+  unit: 'RMbnYr' | 'share' | 'RMmonth' | 'RMyear' | 'RMt' | 'toggle' | 'years' | 'rate' | 'RMrelief' | 'RMdeposit';
   timing: 'tomorrow' | 'nextMonth';
   rampDays: number;
   /** Plain-language cycle: what happens first, what follows, and what it costs. */
@@ -112,6 +112,19 @@ export const LEVERS: Record<LeverId, LeverSpec> = {
     cycle: 'An extra rate on sin goods sold by the consumer sector. Consumption and receipts fall as illicit trade grows, retailers pass half into prices, and the burden falls on lower-income households (inequality rises a little).' },
   rpgtHoldingYears: { group: 'tax', label: 'Property-gains tax: holding period taxed (years from purchase)', kind: 'slider', min: 0, max: 5, step: 1, initial: 0, unit: 'years', timing: 'nextMonth', rampDays: 90,
     cycle: 'Widens the property-gains tax to sales within this many years of purchase (0 = quick resales only). More gains are taxed and speculation is cooled, so house prices ease a little; it only matters while the property-gains tax rate is above zero.' },
+  // Capital-flow tax, GLC levy and financial regulation (D-152).
+  withholdingTax: { group: 'capital', label: 'Withholding tax on foreign portfolio income (dividends and bond interest)', kind: 'slider', min: 0, max: 0.2, step: 0.01, initial: 0, unit: 'rate', timing: 'tomorrow', rampDays: 60,
+    cycle: 'Raises revenue from foreign investors at once, but lowers what they earn: some money leaves, the ringgit softens, bond yields rise a little and the investment climate worsens. The opposite trade to capital-flow controls, which damp swings instead.' },
+  glcDividendLevy: { group: 'tax', label: 'Special levy on government-linked company (GLC) dividends', kind: 'slider', min: 0, max: 0.5, step: 0.05, initial: 0, unit: 'share', timing: 'nextMonth', rampDays: 30,
+    cycle: 'The treasury takes this share of the dividends PETRONAS and Khazanah receive from listed subsidiaries, on top of their normal payout. It is a transfer within the public sector: the firms keep less cash (PETRONAS cuts capex below its cash floor), investors and voters see political interference.' },
+  amlSpending: { group: 'prudential', label: 'Extra anti-money-laundering supervision spending', kind: 'slider', min: 0, max: 3e9, step: 0.25e9, initial: 0, unit: 'RMbnYr', timing: 'tomorrow', rampDays: 90,
+    cycle: 'Buys supervisors, a financial-intelligence unit and prosecutions. The AML effectiveness score rises slowly toward what the spending supports. A score below 45 at the yearly assessment puts the country on a grey list: borrowing costs jump, correspondent banks pull back and investors stay away.' },
+  amlAct: { group: 'prudential', label: 'Anti-money-laundering and beneficial-ownership act (FATF-style)', kind: 'toggle', min: 0, max: 1, step: 1, initial: 0, unit: 'toggle', timing: 'nextMonth', rampDays: 180,
+    cycle: 'Lifts the AML target score by 12 points once enforcement beds in and costs the treasury about 0.05% of GDP a year to run. A strong score trims bond yields and improves the investment climate; a weak one risks the grey list.' },
+  depositInsuranceLimit: { group: 'prudential', label: 'Deposit-insurance limit per depositor (PIDM style)', kind: 'slider', min: 100_000, max: 1_000_000, step: 50_000, initial: 250_000, unit: 'RMdeposit', timing: 'nextMonth', rampDays: 90,
+    cycle: 'A higher limit protects more deposits, so a bank scare triggers fewer runs, but banks pay a bigger premium into the fund and expect rescues, which nudges defaults up. In a bank failure the fund pays first and the treasury covers the rest.' },
+  resolutionAct: { group: 'prudential', label: 'Bank resolution act (orderly rescue with bail-in)', kind: 'toggle', min: 0, max: 1, step: 1, initial: 0, unit: 'toggle', timing: 'nextMonth', rampDays: 90,
+    cycle: 'Failing banks are recapitalised by making creditors and shareholders absorb half the hole, so the treasury pays less and the run risk is lower. Banks pay a higher fund premium and supervision costs money; without the act any rescue is an ad hoc bail-out paid by taxpayers, which costs trust.' },
 };
 export const LEVER_IDS = Object.keys(LEVERS) as LeverId[];
 
@@ -186,6 +199,7 @@ export function formatLever(id: LeverId, v: number): string {
   if (u === 'RMyear') return `RM${v.toFixed(0)} a year per worker`;
   if (u === 'years') return `${v.toFixed(0)} years`;
   if (u === 'rate') return `${(v * 100).toFixed(2)}%`;
+  if (u === 'RMdeposit') return `RM${v.toLocaleString('en-US', { maximumFractionDigits: 0 })} per depositor`;
   if (u === 'RMrelief') return `RM${v.toLocaleString('en-US', { maximumFractionDigits: 0 })} a year`;
   return `RM${v.toFixed(0)} per tonne CO₂`;
 }
@@ -273,7 +287,9 @@ export function capitalControls(s: GameState) {
   const hot = leverValue(s, 'hotMoneyControls');
   // Hub policies (D-098) pull the ringgit up as foreign money and reserve demand arrive.
   const hubFx = -0.03 * leverValue(s, 'financialHub') - 0.08 * leverValue(s, 'ringgitPush');
-  return { fxLevel: -0.04 * leverValue(s, 'exportConversion') + hubFx + fiscalFx(s), fxDamping: 0.4 * hot, yieldPremium: 0.0015 * hot };
+  // A transaction tax also damps FX swings (a Tobin-style tax), and the withholding tax on foreign income lifts yields (D-152).
+  const fxDamping = Math.min(0.7, 0.4 * hot + 0.25 * leverValue(s, 'transactionTax') / 0.005);
+  return { fxLevel: -0.04 * leverValue(s, 'exportConversion') + hubFx + fiscalFx(s), fxDamping, yieldPremium: 0.0015 * hot + 0.004 * leverValue(s, 'withholdingTax') / 0.2 };
 }
 
 // ---------------------------------------------------------------- settlement
@@ -308,6 +324,10 @@ export function dailyPolicy(s: GameState, purchases: Record<SectorId, number>): 
   p.mtd.hubSpend += spend(s, purchases, leverValue(s, 'tourismDrive'), { cons: 0.7, tech: 0.2, fin: 0.1 });
   const fees = (leverValue(s, 'financialHub') * 0.0025 + leverValue(s, 'goldenVisa') * 0.003) * gdp;
   if (fees > 0) p.mtd.hubFees += post(s.government, 'policyLevy', fees * PER_YEAR);
+  // Withholding tax on foreign portfolio income (D-152) is paid by non-residents: a receipt from abroad, not out of household savings.
+  p.mtd.reformTax += post(s.government, 'policyLevy', taxYield(gdp, s.households.equityIndex, 'withholdingTax', leverValue(s, 'withholdingTax')) * PER_YEAR);
+  // AML supervision and the act's enforcement, and the resolution regime's supervisors, buy local financial and legal services (D-152).
+  p.mtd.hubSpend += spend(s, purchases, leverValue(s, 'amlSpending') + leverValue(s, 'amlAct') * 0.0005 * gdp + leverValue(s, 'resolutionAct') * 0.0003 * gdp, { fin: 0.6, tech: 0.2, cons: 0.2 });
   // Capital-gains and wealth tax (D-114) are paid by households out of savings; business-side levies are settled in the economy step.
   const hhTax = post(s.government, 'policyLevy', householdTaxDaily(s));
   if (hhTax > 0) {

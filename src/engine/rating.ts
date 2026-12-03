@@ -1,4 +1,5 @@
 import type { GameState, RatingCard, RatingFactor, RatingOutlook, RatingPillar } from '../types/game';
+import { amlRatingNotches } from './aml';
 import { clamp } from './util';
 
 /**
@@ -86,6 +87,7 @@ export function ratingCard(s: GameState, inp: RatingInputs): RatingCard {
   const credibility = (s.fiscal.credibility + s.centralBank.credibility) / 2;
   const structural = pillar('structural', 'Structural features', [
     factor('credibility', 'Policy credibility', credibility.toFixed(0), clamp((credibility - 60) / 15, -2.5, 1.5), 'Fiscal-rule and central-bank credibility (0–100); 60 is neutral'),
+    factor('aml', 'AML / FATF standing', s.regulation && s.policy?.enabled ? `${s.regulation.amlIndex.toFixed(0)}/100${s.regulation.greyListed ? ' (grey list)' : ''}` : 'n/a', amlRatingNotches(s), 'Anti-money-laundering effectiveness; neutral at the opening score, −1 notch on the grey list'),
     factor('trust', 'Public trust', ind.satisfaction.trust.toFixed(0), clamp((ind.satisfaction.trust - 60) / 25, -1.5, 1), 'Trust in institutions (0–100); 60 is neutral'),
   ]);
 

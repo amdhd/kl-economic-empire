@@ -6,11 +6,12 @@
 import type { GameState, LeverId, SectorId } from '../types/game';
 import { leverTarget, leverValue } from './policy';
 import { excessProfitAnnual, prudentialTrustPain } from './prudential';
+import { amlEffects, bailoutTrustPain } from './regulation';
 
 export const FISCAL_LEVER_IDS: LeverId[] = [
   'retirementAge', 'pensionIndexation', 'pensionMeansTest', 'subsidyTargeting', 'cashAid',
   'topBandSurcharge', 'personalRelief', 'capitalGainsTax', 'wealthTax', 'digitalLevy', 'propertyGainsTax', 'transactionTax',
-  'windfallTax', 'sinTax', 'rpgtHoldingYears',
+  'windfallTax', 'sinTax', 'rpgtHoldingYears', 'glcDividendLevy',
 ];
 
 export const RETIREMENT_AGE0 = 60;
@@ -27,6 +28,7 @@ const WEALTH_BASE = 0.6; // net wealth of the richest 1%
 const DIGITAL_BASE = 0.04; // domestic digital-service sales
 const PROPERTY_GAINS_BASE = 0.012; // property gains realised by sale
 const TRADING_BASE = 1.2; // taxable equity, bond and FX turnover
+const FOREIGN_INCOME_BASE = 0.015; // dividends and interest paid to foreign portfolio investors (D-152)
 const SIN_BASE = 0.04; // tobacco, alcohol and sugary-drink sales (D-151)
 const DIGITAL_SHARE: Partial<Record<SectorId, number>> = { tech: 0.7, cons: 0.3 };
 
@@ -39,7 +41,9 @@ export function taxYield(gdp: number, equityIndex: number, id: LeverId, v: numbe
     case 'digitalLevy': return v * DIGITAL_BASE * gdp * 0.7; // 30% is sold by offshore platforms that escape the levy
     case 'propertyGainsTax': return v * PROPERTY_GAINS_BASE * gdp * (1 + 0.2 * holding) * (1 - Math.min(0.5, 1.2 * v * (1 + 0.1 * holding))); // fewer sales; a longer holding period taxes more gains
     case 'sinTax': return v * SIN_BASE * gdp * (1 - Math.min(0.45, 0.8 * v)); // illicit trade and lower consumption
-    case 'transactionTax': return v * TRADING_BASE * gdp * (1 - Math.min(0.8, 150 * v)); // trading volume migrates
+    // Turnover rises when markets move away from their opening level, so receipts follow volatility (D-152); 1 at the opening.
+    case 'transactionTax': return v * TRADING_BASE * gdp * Math.min(1.6, 1 + 1.5 * Math.abs(Math.log(Math.max(0.2, equityIndex)))) * (1 - Math.min(0.8, 150 * v)); // trading volume migrates
+    case 'withholdingTax': return v * FOREIGN_INCOME_BASE * gdp * (1 - Math.min(0.7, 3 * v)); // foreign holders move or restructure
     default: return 0;
   }
 }
@@ -97,12 +101,13 @@ export function fiscalClimate(s: GameState): number {
   if (!s.policy?.enabled) return 0;
   const t = (id: LeverId) => leverTarget(s, id);
   return -20 * t('wealthTax') / 0.02 - 12 * t('capitalGainsTax') / 0.3 - 10 * t('topBandSurcharge') / 0.1
-    - 8 * t('transactionTax') / 0.005 - 5 * t('digitalLevy') / 0.08 - 3 * t('propertyGainsTax') / 0.3 - 10 * t('windfallTax') / 0.5;
+    - 8 * t('transactionTax') / 0.005 - 5 * t('digitalLevy') / 0.08 - 3 * t('propertyGainsTax') / 0.3 - 10 * t('windfallTax') / 0.5
+    - 8 * t('withholdingTax') / 0.2 - 6 * t('glcDividendLevy') / 0.5 + amlEffects(s).climate;
 }
 /** Log FX effect (positive weakens the ringgit): wealth and capital-gains taxes and a transaction tax push mobile money abroad. */
 export function fiscalFx(s: GameState): number {
   if (!s.policy?.enabled) return 0;
-  return 0.02 * leverValue(s, 'wealthTax') / 0.02 + 0.015 * leverValue(s, 'capitalGainsTax') / 0.3 + 0.01 * leverValue(s, 'transactionTax') / 0.005;
+  return 0.02 * leverValue(s, 'withholdingTax') / 0.2 + 0.02 * leverValue(s, 'wealthTax') / 0.02 + 0.015 * leverValue(s, 'capitalGainsTax') / 0.3 + 0.01 * leverValue(s, 'transactionTax') / 0.005;
 }
 /** Trust points lost (negative = gained) on the monthly approval formula. Cutting pensions and subsidies is costly; taxing the rich is popular. */
 export function fiscalTrustPain(s: GameState): number {
@@ -113,7 +118,8 @@ export function fiscalTrustPain(s: GameState): number {
   return 30 * (v('retirementAge') - RETIREMENT_AGE0) / 7 + 20 * (1 - v('pensionIndexation')) + 15 * v('pensionMeansTest') / 0.5 + subsidy
     + 4 * v('capitalGainsTax') / 0.3 + 5 * v('propertyGainsTax') / 0.3 + 4 * v('digitalLevy') / 0.08 + 2 * v('transactionTax') / 0.005
     - 3 * v('wealthTax') / 0.02 - 3 * v('topBandSurcharge') / 0.1
-    + 3 * v('sinTax') / 0.5 - 2 * v('windfallTax') / 0.5 + prudentialTrustPain(s);
+    + 3 * v('sinTax') / 0.5 - 2 * v('windfallTax') / 0.5 + prudentialTrustPain(s)
+    + 2 * v('glcDividendLevy') / 0.5 + bailoutTrustPain(s);
 }
 /** Change to the Gini index (negative = more equal) from the fiscal reforms. */
 export function fiscalGini(s: GameState): number {

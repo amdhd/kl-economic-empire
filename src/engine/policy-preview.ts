@@ -51,7 +51,7 @@ export function leverEstimate(s: GameState, id: LeverId, value: number): number 
       const bill = (fuelSubsidyDaily(s) + wheatSubsidyDaily(s)) * 365 / Math.max(1e-9, 1 - subsidyCut(s));
       return bill * SUBSIDY_TARGET_SAVING * (value - opening);
     }
-    case 'capitalGainsTax': case 'wealthTax': case 'digitalLevy': case 'transactionTax': case 'sinTax':
+    case 'capitalGainsTax': case 'wealthTax': case 'digitalLevy': case 'transactionTax': case 'sinTax': case 'withholdingTax':
       return taxYield(gdp, s.households.equityIndex, id, value) - taxYield(gdp, s.households.equityIndex, id, opening);
     case 'propertyGainsTax': {
       const holding = leverValue(s, 'rpgtHoldingYears');
