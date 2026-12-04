@@ -16,6 +16,7 @@ import { initialPolicy, validatePolicy } from '../engine/policy';
 import { initialFdi, validateFdi } from '../engine/fdi';
 import { initialTradeBook, validateTradeBook } from '../engine/trade-book';
 import { initialHousing, validateHousing } from '../engine/housing';
+import { initialRegulation, validateRegulation } from '../engine/regulation';
 import { initialReactions, validateReactions } from '../engine/reactions';
 import { validateInfra } from '../engine/infrastructure';
 import { addMissingListings } from '../engine/stock-market';
@@ -88,6 +89,15 @@ const MIGRATIONS: Record<number, Migration> = {
   17: state => {
     const s = state as unknown as GameState;
     s.housing ??= initialHousing(s);
+    return state;
+  },
+  // v23 → v24: financial regulation (D-152): AML standing, deposit-insurance fund and bank-rescue history, plus the new levers
+  // (withholding tax, GLC levy, AML spending and act, deposit-insurance limit, resolution act) at their neutral settings.
+  23: state => {
+    const s = state as unknown as GameState;
+    const fresh = initialPolicy(false);
+    for (const id of Object.keys(fresh.levers) as (keyof typeof fresh.levers)[]) s.policy.levers[id] ??= fresh.levers[id];
+    s.regulation ??= initialRegulation();
     return state;
   },
   // v22 → v23: macroprudential tools and extra taxes (D-151). They open at their neutral settings (no cap, no buffer, no
@@ -324,6 +334,7 @@ export function deserialize(json: string): GameState {
   validateTradeBook(s.tradeBook);
   validateInfra(s.infra);
   validateHousing(s.housing);
+  validateRegulation(s.regulation);
   validateReactions(s.reactions);
   if (!s.mode || typeof s.mode.boom !== 'boolean' || !CAMPAIGN_LENGTHS.includes(s.mode.months)) throw new Error('Corrupt save: campaign mode');
   if (s.policy.enabled !== s.fdi.enabled || (s.policy.enabled && s.baseline.model !== 3)) throw new Error('Corrupt save: inconsistent policy generation');

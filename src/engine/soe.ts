@@ -14,6 +14,7 @@ import type { GameState, KhazanahState, PetronasState, SectorId, SoeState, Ticke
 import type { Dividend } from './companies';
 import { baselineMonth } from './companies';
 import { post } from './government';
+import { leverValue } from './policy';
 import { isOpen } from './market-calendar';
 import { clamp, news, pushBounded } from './util';
 
@@ -192,7 +193,11 @@ export function monthCloseSoe(s: GameState, monthKey: number, divs: Dividend[], 
   p.mtd.dividend = post(gov, 'soeDividend', dividend);
   const interest = (p.cash * s.external.opr - p.debt * (s.external.mgs10 + 0.01)) * yearShare;
   const wasAboveFloor = p.cash >= PETRONAS.cashFloor;
-  p.cash += p.mtd.profitAfterTax + PETRONAS.depreciation * yearShare - p.mtd.capex - p.mtd.dividend + interest;
+  // Special levy on GLC dividends (D-152): the treasury takes a share of what the listed subsidiaries pay up, from the firms' cash.
+  const glc = leverValue(s, 'glcDividendLevy');
+  const levyP = Math.min(Math.max(0, p.cash), glc * subsidiary);
+  post(gov, 'soeDividend', levyP);
+  p.cash += p.mtd.profitAfterTax + PETRONAS.depreciation * yearShare - p.mtd.capex - p.mtd.dividend + interest - levyP;
   if (p.cash < 0) {
     p.debt -= p.cash;
     p.cash = 0;
@@ -203,7 +208,9 @@ export function monthCloseSoe(s: GameState, monthKey: number, divs: Dividend[], 
 
   // Khazanah: pays the government its payout share of dividend income each month.
   const paid = post(gov, 'soeDividend', khazanahIncome * k.payout);
-  k.cash += khazanahIncome - paid + k.cash * s.external.opr * yearShare;
+  const levyK = Math.min(khazanahIncome - paid + Math.max(0, k.cash), glc * khazanahIncome);
+  post(gov, 'soeDividend', levyK);
+  k.cash += khazanahIncome - paid - levyK + k.cash * s.external.opr * yearShare;
   k.mtdIncome = 0;
   pushBounded(k.history, { monthKey, income: khazanahIncome, dividend: paid, nav: khazanahNav(s) }, 60);
   return palmTax;

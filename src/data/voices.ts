@@ -181,6 +181,42 @@ export const REACTIONS: Record<string, Line[]> = {
   'rating:up': [
     { voice: 'investors', stance: 'for', lines: ['An upgrade puts Malaysia on more fund mandates.'] },
   ],
+  'prudential:tighter': [
+    { voice: 'developers', stance: 'against', lines: ['Tighter lending locks out first-time buyers and stalls projects that were ready to launch.', 'Buyers who could afford the instalments will now be refused.'] },
+    { voice: 'economist', stance: 'for', lines: ['This cools credit without raising the policy rate. It is the right tool for a stretched housing market.', 'Better to lean against the boom now than to clean up after it.'] },
+  ],
+  'windfall:on': [
+    { voice: 'business', stance: 'against', lines: ['Taxing success after the fact tells investors the rules can change once they win.', 'Firms that took the risk in the bad years are now taxed for the good ones.'] },
+    { voice: 'union', stance: 'for', lines: ['Record profits while households struggle. Sharing them is overdue.'] },
+  ],
+  'sinTax:up': [
+    { voice: 'consumers', stance: 'against', lines: ['It is the poorest households that spend the largest share of income on these goods.'] },
+    { voice: 'economist', stance: 'for', lines: ['A health measure that also raises revenue. Illicit trade is the risk to watch.'] },
+  ],
+  'withholding:on': [
+    { voice: 'investors', stance: 'against', lines: ['A tax on what we earn here changes the return maths. Expect some of our money to look elsewhere.'] },
+    { voice: 'opposition', stance: 'for', lines: ['Foreign funds take profits out of Malaysia without paying their share.'] },
+  ],
+  'glcLevy:on': [
+    { voice: 'investors', stance: 'against', lines: ['Raiding state-linked companies for cash weakens them and spooks minority shareholders.'] },
+    { voice: 'opposition', stance: 'against', lines: ['The government is milking the national champions to cover its budget.'] },
+  ],
+  'aml:act': [
+    { voice: 'investors', stance: 'for', lines: ['Clear beneficial-ownership rules make Malaysia easier to bank. Compliance costs are worth it.'] },
+    { voice: 'business', stance: 'warn', lines: ['The paperwork will fall on small firms. Enforcement has to be proportionate.'] },
+  ],
+  'resolution:act': [
+    { voice: 'economist', stance: 'for', lines: ['An orderly way to fail means taxpayers are no longer the first line of defence.'] },
+    { voice: 'investors', stance: 'warn', lines: ['Bail-in rules reprice bank bonds. Funding costs for lenders may rise.'] },
+  ],
+  'deposit:up': [
+    { voice: 'consumers', stance: 'for', lines: ['Savers sleep better when more of their money is protected.'] },
+    { voice: 'economist', stance: 'warn', lines: ['A higher limit calms runs but invites banks to take more risk. Watch the fund.'] },
+  ],
+  'deposit:down': [
+    { voice: 'consumers', stance: 'against', lines: ['Cutting the limit leaves ordinary savers exposed if a bank fails.'] },
+    { voice: 'economist', stance: 'for', lines: ['A lower limit restores market discipline, though it raises run risk in a scare.'] },
+  ],
   'infra:power': [
     { voice: 'business', stance: 'against', lines: ['Factories are losing shifts to power cuts. Data centres need reliable power.'] },
   ],

@@ -20,6 +20,7 @@ import { PROJECT_BY_ID } from '../data/projects';
 import { infraDue, payInfra } from './infrastructure';
 import type { BudgetCategory, GameState, GovMonthFlows, GovernmentState, SectorId } from '../types/game';
 import { calibrationFor, PROPERTY_LEVY_BASE, type Vec } from './calibration';
+import { amlEffects } from './regulation';
 import { committee, INSOLVENCY_EXIT_NOTCH, INVESTMENT_GRADE, MARKET_ACCESS_NOTCH, ratingCard, ratingLabel, type RatingInputs } from './rating';
 import { assertSafeMinor, clamp, news, nowMin, pushBounded, toMinor } from './util';
 
@@ -378,7 +379,7 @@ export function monthCloseGovernment(s: GameState, otherCorporateTax = 0): GovMo
   // applies above that level, and fiscal-rule credibility adds or removes up to ~50bp.
   const deficitFree = nationalV2(s) ? 0.045 : 0.03;
   const premium = Math.max(0.0005, 0.004 + 0.08 * Math.max(0, debtToGdp - (s.baseline.profile === 'malaysia' ? 0.65 : 0.35)) + 0.25 * Math.max(0, deficit - deficitFree) + 0.02 * arrears
-    + (nationalV2(s) ? credibilityPremium(s) : 0));
+    + (nationalV2(s) ? credibilityPremium(s) : 0) + amlEffects(s).yieldPremium);
   gov.bondYield = s.external.mgs10 + premium;
   reviewRating(s, { debtToGdp, deficit, arrears, interestToRevenue: interestToRevenue(s) });
   gov.marketAccess = gov.creditRating >= MARKET_ACCESS_NOTCH && !gov.insolvent;

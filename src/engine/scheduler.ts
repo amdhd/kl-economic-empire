@@ -21,7 +21,8 @@ import { coreCpiOf, updateWorld, weeklyWorld } from './world';
 //   5. campaign-end check (exactly once)
 import { SECTOR_IDS } from '../data/economic-baseline';
 import type { GameState, MonthlyReport, SectorId } from '../types/game';
-import { monthCloseBank } from './banks';
+import { BASE_NPL, monthCloseBank } from './banks';
+import { monthCloseRegulation } from './regulation';
 import { monthCloseCentralBank } from './central-bank';
 import { dailyCompanies, monthCloseCompanies } from './companies';
 import { monthCloseHousing } from './housing';
@@ -194,6 +195,7 @@ function closeMonth(s: GameState, key: number, mods: AggregatedMods): void {
   const incomeTrend = recentIncomeTrend(s, realDispPerCap);
 
   monthCloseBank(s, mods, u);
+  monthCloseRegulation(s, BASE_NPL);
   economyMonthClose(s, ind.inflationYoY, u, incomeTrend, days, coreInflation);
   monthCloseHousing(s);
   updateSatisfaction(s, realDispPerCap, rentBurden, ind.inflationYoY);

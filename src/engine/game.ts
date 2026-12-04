@@ -1,5 +1,6 @@
 import { money } from '../utils/format';
 import { OPENING_NOTCH } from './rating';
+import { initialRegulation } from './regulation';
 import { takeoverOffers } from './takeovers';
 import { rescueOffers } from './rescues';
 import { enterpriseOffers } from './private-enterprises';
@@ -54,7 +55,7 @@ import { seedRng } from './rng';
 import { klDay, klParts, klToEpochMin, monthKey } from './time';
 import { clamp, news, pushBounded, toMinor } from './util';
 
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 export const START = { year: 2027, month: 1, day: 1, hour: 8 };
 export const CAMPAIGN_MONTHS = 24;
 
@@ -160,6 +161,7 @@ function createWithProfile(seed: number, scenario: ScenarioId, profile: 'malaysi
     soe: initialSoe(profile === 'malaysia'),
     // Opening deficit for the glide path: official 2027 revenue vs operating + development spending.
     policy: initialPolicy(profile === 'malaysia'),
+    regulation: initialRegulation(),
     fdi: initialFdi(seed, profile === 'malaysia'),
     fiscal: initialFiscal(profile === 'malaysia' ? DEVELOPMENT_ANNUAL0 : 0, profile === 'malaysia' ? (376_840_000_000 + DEVELOPMENT_ANNUAL0 - 380_816_996_000) / gdpAnnual : 0),
     centralBank: { ...initialCentralBank(profile, BASELINE.myrPerUsd), targetOpr: BASELINE.opr },

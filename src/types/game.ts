@@ -312,6 +312,22 @@ export interface RatingPillar { id: 'structural' | 'macro' | 'public' | 'externa
 /** Scorecard output: implied rating in notches (continuous) and the pillars that built it. */
 export interface RatingCard { implied: number; pillars: RatingPillar[] }
 
+/** Financial-regulation state (D-152): AML/FATF standing, the deposit-insurance fund and bank-stress history. */
+export interface RegulationState {
+  /** AML/CFT effectiveness, 0–100; moves slowly toward the level the player's spending and act support. */
+  amlIndex: number;
+  greyListed: boolean;
+  /** Month key of the last annual mutual evaluation (-1 before the first close). */
+  lastReviewMonth: number;
+  /** Deposit-insurance fund, MYR, built from bank premiums and drawn on in a bank failure. */
+  depositFund: number;
+  /** Cumulative bank recapitalisation paid by the treasury, and the amount absorbed by bail-in, MYR. */
+  bailouts: number;
+  bailIns: number;
+  /** Bank stress at the last close, 0 (calm) to 1 (severe). */
+  stress: number;
+}
+
 export interface GovernmentState {
   ledger: { kind: keyof GovMonthFlows; amountMinor: number; balanceMinor: number }[];
   treasury: number; // sen
@@ -613,6 +629,8 @@ export interface GameState {
   fiscal: FiscalState;
   /** Schema 9 (model 3): toggle-and-slider policy levers, AI adoption and their phase cycles (D-059). */
   policy: PolicyState;
+  /** Financial regulation (D-152); absent only before the schema-24 migration. */
+  regulation: RegulationState;
   /** Schema 9 (model 3): foreign direct investment pledges, pipeline and metrics (D-059). */
   fdi: FdiState;
   /** Schema 14 (D-079): campaign length and the opt-in Boom sandbox. */
@@ -898,7 +916,9 @@ export type LeverId =
   | 'subsidyTargeting' | 'cashAid'
   | 'topBandSurcharge' | 'personalRelief' | 'capitalGainsTax' | 'wealthTax' | 'digitalLevy' | 'propertyGainsTax' | 'transactionTax'
   // Macroprudential tools and extra taxes (D-151).
-  | 'ltvCap' | 'dsrCap' | 'ccyb' | 'propertyCreditLimit' | 'windfallTax' | 'sinTax' | 'rpgtHoldingYears';
+  | 'ltvCap' | 'dsrCap' | 'ccyb' | 'propertyCreditLimit' | 'windfallTax' | 'sinTax' | 'rpgtHoldingYears'
+  // Capital-flow tax, GLC levy, AML/FATF regime, deposit insurance and bank resolution (D-152).
+  | 'withholdingTax' | 'glcDividendLevy' | 'amlSpending' | 'amlAct' | 'depositInsuranceLimit' | 'resolutionAct';
 
 /** A lever's current setting and its phase cycle: announced → effective → ramping → full effect. */
 export interface PolicyLever {
