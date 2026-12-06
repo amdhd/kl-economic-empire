@@ -1169,3 +1169,12 @@ At most three stories are published per weekly or monthly pass. Quote variants a
 | Foreign investors | trust 0.40, stability 0.60 | +3 per rating notch; ringgit 30 × ln(opening ÷ MYR/USD), ±10; +3 per HQ/financial-hub/golden-visa regime, +6 × free zones; −8 hot-money controls, −10 × export conversion ÷ 75%; −2,000 × transaction tax − 20 × CGT; +15 × ln(MY index ÷ opening), ±10 |
 
 The UI lists each group's largest drivers, with components shown as points against a neutral 60. Polls are recorded at each month close (last 36 kept). All people, organisations and quotes are fictional.
+
+## Policy-to-company links (D-153)
+
+Two direct channels from policy to listed Malaysian companies (`src/engine/company-links.ts`), on top of sector demand:
+
+- **Pump fuel:** a firm's energy-cost index is `(1 − f)·oil index + f·pump-price index`. `f` is the pump-fuel share of its energy bill (Westports 0.5, Gamuda 0.45, SD Guthrie and KLK 0.35, Sunway 0.2, Sime Darby 0.15). The pump-price index (`fuelPriceIndex`) rises with subsidy targeting and is capped by the fuel ceiling, so a ceiling cushions an oil spike. Neutral at the opening (index 1).
+- **Sector levies:** carbon charge (`carbonCost × output`) plus `sectorTaxDaily` (digital, property gains, transaction, sin, windfall) fall on the sector; a listed firm bears `levy × revenue share of the sector` (capped at 25%), added to other costs daily. Zero with no levy.
+
+Fictional game-balance numbers. At maximum settings single-name earnings move about −2% to −13%.
