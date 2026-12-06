@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, createGame, runHeadless } from '../src/engine/game';
 import { COMPANY_BY_ID } from '../src/data/companies';
-import { energyIndex, fuelShare, sectorLevyBurden } from '../src/engine/company-links';
+import { energyIndex, fuelShare, sectorLevyBurden, tariffCompensation, tariffCompensationAnnual } from '../src/engine/company-links';
 import type { LeverId, TickerId } from '../src/types/game';
 import { withoutEvents } from './helpers';
 
@@ -48,5 +48,30 @@ describe('policy-to-company links (D-153)', () => {
     expect(fuelShare(west)).toBeGreaterThan(0);
     expect(energyIndex(b, west, 1)).toBeGreaterThan(energyIndex(a, west, 1));
     expect(energyIndex(b, maybank, 1)).toBe(1);
+  }));
+});
+
+describe('regulated electricity tariff (D-154)', () => {
+  const tnb = () => company('5347');
+  it('opens neutral: no compensation and the lever is at 0', () => withoutEvents(() => {
+    const s = createGame(154);
+    expect(tariffCompensation(s)).toBe(0);
+    expect(s.policy.levers.electricityTariff.value).toBe(0);
+  }));
+
+  it('a rise lifts the utility price, CPI and Tenaga\'s profit; a cut lowers them and the treasury compensates a quarter of the lost revenue', () => withoutEvents(() => {
+    const base = createGame(154), up = createGame(154), down = createGame(154);
+    lever(up, 'electricityTariff', 0.3);
+    lever(down, 'electricityTariff', -0.2);
+    for (const s of [base, up, down]) runHeadless(s, 24 * 150);
+    expect(up.sectors.util.price).toBeGreaterThan(base.sectors.util.price);
+    expect(down.sectors.util.price).toBeLessThan(base.sectors.util.price);
+    expect(up.indicators.cpi).toBeGreaterThan(base.indicators.cpi);
+    const id = tnb().id as TickerId, ni = (s: typeof base) => s.companies[id].history.slice(-3).reduce((a, h) => a + h.netIncome, 0);
+    expect(ni(up)).toBeGreaterThan(ni(base));
+    expect(ni(down)).toBeLessThan(ni(base));
+    expect(tariffCompensation(down) * 365).toBeCloseTo(tariffCompensationAnnual(-0.2), 3);
+    expect(tariffCompensationAnnual(-0.2)).toBeCloseTo(0.25 * 0.2 * 56e9 * 0.95, -6);
+    expect(tariffCompensation(up)).toBe(0);
   }));
 });

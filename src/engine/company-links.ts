@@ -2,10 +2,11 @@
 // demand they already see. Pure and deterministic; both are neutral at the opening settings (no levy, pump price index 1).
 // Fictional game-balance numbers.
 import { calibrationFor } from './calibration';
-import { carbonCost } from './policy';
+import { carbonCost, leverValue } from './policy';
 import { sectorTaxDaily } from './fiscal-levers';
 import { fuelPriceIndex } from './world';
 import { domesticExposure } from './companies';
+import { COMPANIES } from '../data/companies';
 import type { CompanySeed, GameState } from '../types/game';
 
 /** Share of a firm's energy bill that is pump fuel (diesel for fleets, cranes, plantations and sites), by exchange code. */
@@ -46,3 +47,15 @@ export function sectorLevyBurden(s: GameState, c: CompanySeed): number {
   const share = Math.min(MAX_SHARE, (c.revenue / 365) * domesticExposure(c, s.baseline.profile) / activity);
   return levy * share;
 }
+
+/** Share of Tenaga's lost revenue (from a below-opening tariff) the treasury pays back (D-154). */
+export const TARIFF_COMPENSATION = 0.25;
+/** Tenaga's regulated revenue in a year, MYR (the domestic share of its sales). */
+function tenagaRegulatedRevenue(): number {
+  const c = COMPANIES.find((x) => x.code === '5347' && x.exchange === 'MY');
+  return c ? c.revenue * (c.exposure.kl + c.exposure.my) : 0;
+}
+/** Annual treasury compensation, MYR, for a tariff change `t` (negative = cut): a quarter of the revenue the cut removes at constant volumes. */
+export const tariffCompensationAnnual = (t: number) => TARIFF_COMPENSATION * Math.max(0, -t) * tenagaRegulatedRevenue();
+/** Daily treasury compensation for the tariff in force; the same amount is Tenaga's extra revenue. */
+export const tariffCompensation = (s: GameState) => (s.policy?.enabled ? tariffCompensationAnnual(leverValue(s, 'electricityTariff')) / 365 : 0);

@@ -7,7 +7,7 @@ import { baselineFor, demandFor, nationalV2, trendFor } from '../data/economic-b
 import { COMMODITY_IMPORT, UTILITY_FUEL_PASSTHROUGH, FUEL_CPI_WEIGHT, HOUSEHOLD_EQUITY0, PUBLIC_CAPITAL_ELASTICITY, WEALTH_MPC } from '../data/world';
 import { publicCapitalFactor } from './fiscal-rules';
 import { ageingMismatch, LEVY_PASS_THROUGH, sectorTaxDaily } from './fiscal-levers';
-import { aiMismatch, aiProductivity, buildProductivity, carbonCost, EMISSION_INTENSITY, greenFuelSaving, hiringBoost, labourCostMultiplier, tourismLift, visaRentPressure, wageMultiplier, zoneFeeDaily, abatement } from './policy';
+import { aiMismatch, aiProductivity, buildProductivity, carbonCost, EMISSION_INTENSITY, greenFuelSaving, hiringBoost, labourCostMultiplier, tourismLift, visaRentPressure, wageMultiplier, zoneFeeDaily, abatement, leverValue } from './policy';
 import { fdiExports } from './fdi';
 import { mineralRoyaltyDaily } from './export-contracts';
 import { infraCapacityMult } from './infrastructure';
@@ -350,6 +350,7 @@ export function daily(s: GameState, mods: AggregatedMods, gov: GovDay): DayEcono
     const ls = SECTORS[j].laborShare;
     target += CAL.v[j] * (ls * ulc + (1 - ls) * markup * cpiIdx);
     if (j === 'prop') target *= 1 + 0.5 * (tax.property - BASE_TAX.property);
+    if (j === 'util') target *= 1 + leverValue(s, 'electricityTariff'); // regulated tariff (D-154)
     target += carbonCost(s, j);
     target += LEVY_PASS_THROUGH * sectorTaxDaily(s, j) / CAL.Y0[j];
     nextP[j] = sec.price + PRICE_SPEED * (target - sec.price);

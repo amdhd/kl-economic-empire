@@ -93,6 +93,13 @@ const MIGRATIONS: Record<number, Migration> = {
   },
   // v23 → v24: financial regulation (D-152): AML standing, deposit-insurance fund and bank-rescue history, plus the new levers
   // (withholding tax, GLC levy, AML spending and act, deposit-insurance limit, resolution act) at their neutral settings.
+  // v24 → v25: regulated electricity tariff (D-154). Opens at 0 (today's tariff), so nothing in an existing campaign changes.
+  24: state => {
+    const s = state as unknown as GameState;
+    const fresh = initialPolicy(false);
+    for (const id of Object.keys(fresh.levers) as (keyof typeof fresh.levers)[]) s.policy.levers[id] ??= fresh.levers[id];
+    return state;
+  },
   23: state => {
     const s = state as unknown as GameState;
     const fresh = initialPolicy(false);

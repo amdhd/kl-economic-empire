@@ -918,7 +918,9 @@ export type LeverId =
   // Macroprudential tools and extra taxes (D-151).
   | 'ltvCap' | 'dsrCap' | 'ccyb' | 'propertyCreditLimit' | 'windfallTax' | 'sinTax' | 'rpgtHoldingYears'
   // Capital-flow tax, GLC levy, AML/FATF regime, deposit insurance and bank resolution (D-152).
-  | 'withholdingTax' | 'glcDividendLevy' | 'amlSpending' | 'amlAct' | 'depositInsuranceLimit' | 'resolutionAct';
+  | 'withholdingTax' | 'glcDividendLevy' | 'amlSpending' | 'amlAct' | 'depositInsuranceLimit' | 'resolutionAct'
+  // Regulated electricity tariff (D-154).
+  | 'electricityTariff';
 
 /** A lever's current setting and its phase cycle: announced → effective → ramping → full effect. */
 export interface PolicyLever {
