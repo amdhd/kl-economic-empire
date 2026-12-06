@@ -9,6 +9,7 @@ import { COMPANIES, COMPANY_BY_ID } from '../data/companies';
 import type { CommodityId, CompanySeed, CompanyState, GameState, MonthlyFinancials, TickerId } from '../types/game';
 import { companyEventTargets } from './events';
 import { news } from './util';
+import { energyIndex, sectorLevyBurden } from './company-links';
 
 export const OTHER_TAX = { MY: 0.24, US: 0.21 };
 const FIXED_COST_SHARE = 0.35;
@@ -96,7 +97,7 @@ export function dailyCompanies(s: GameState, day = s.scheduler.lastDay): void {
     const scale = FIXED_COST_SHARE + (1 - FIXED_COST_SHARE) * realVol;
     // Boom mode (D-110): wages rise with productivity, so a firm's labour cost per unit is wages ÷ its sector's productivity.
     const labIdx = c.exchange === 'MY' ? s.households.wageIndex / (boomOn(s) ? s.sectors[c.sector].productivity : 1) : s.external.usPrice;
-    const enIdx = c.exchange === 'MY' ? s.external.oil * fxf : s.external.oil;
+    const enIdx = c.exchange === 'MY' ? energyIndex(s, c, s.external.oil * fxf) : s.external.oil;
     const othIdx = c.exchange === 'MY' ? s.indicators.cpi / 100 : s.external.usPrice;
     const os = 1 - c.laborShare - c.energyShare;
     // Commodity inputs (model 2) are part of "other" costs but priced off world indices, in listing currency.
@@ -110,6 +111,7 @@ export function dailyCompanies(s: GameState, day = s.scheduler.lastDay): void {
     st.mtd.laborCost += opex0 * scale * c.laborShare * labIdx;
     st.mtd.energyCost += opex0 * scale * c.energyShare * enIdx;
     st.mtd.otherCost += opex0 * scale * ((os - commodityShare) * othIdx + commodityCost);
+    st.mtd.otherCost += sectorLevyBurden(s, c);
     st.mtd.depreciation += (c.revenue * c.depreciationPct) / 365;
     const rate = c.exchange === 'MY' ? s.bank.lendingRate - 0.005 : s.external.ust10 + 0.008;
     const cashRate = c.exchange === 'MY' ? s.bank.depositRate : s.external.fedRate - 0.005;
