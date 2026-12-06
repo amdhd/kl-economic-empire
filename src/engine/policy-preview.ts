@@ -7,6 +7,7 @@ import { PENSION_SHARE, SUBSIDY_TARGET_SAVING, subsidyCut, taxYield } from './fi
 import { LEVERS, leverValue } from './policy';
 import { excessProfitAnnual } from './prudential';
 import { fuelSubsidyDaily, wheatSubsidyDaily } from './world';
+import { tariffCompensationAnnual } from './company-links';
 import { CREDIT_SPEND, PROPERTY_LEVY_BASE, SURCHARGE_BASE_SHARE } from './calibration';
 import { exportIndex, householdDemand, PER_DAY } from './economy';
 import { incomeTaxDaily } from './income-tax';
@@ -47,6 +48,7 @@ export function leverEstimate(s: GameState, id: LeverId, value: number): number 
     case 'pensionIndexation': return transfers * PENSION_SHARE * 0.3 * (opening - value);
     case 'pensionMeansTest': return transfers * PENSION_SHARE * 0.3 * (value - opening);
     case 'cashAid': return -(value - opening);
+    case 'electricityTariff': return -(tariffCompensationAnnual(value) - tariffCompensationAnnual(opening));
     case 'subsidyTargeting': {
       const bill = (fuelSubsidyDaily(s) + wheatSubsidyDaily(s)) * 365 / Math.max(1e-9, 1 - subsidyCut(s));
       return bill * SUBSIDY_TARGET_SAVING * (value - opening);

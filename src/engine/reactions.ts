@@ -16,7 +16,7 @@ export const COOLDOWN_DAYS = { overheat: 42, housing: 60, monthly: 90 };
 /** Thresholds for condition stories (ASSUMPTION: chosen so stories are notable, not weekly noise). */
 export const THRESHOLDS = { overheatUtil: 1.15, housing3m: 0.06, inflationHigh: 0.04, inflationNegative: -0.005, jobsRise: 0.003, jobsTight: 0.025, fxMove: 0.03, marketMove: 0.08, approvalFall: 4, approvalLow: 40 };
 
-const LEVERS_WATCHED: LeverId[] = ['minimumWage', 'workerLevy', 'workerFreeze', 'cashAid', 'subsidyTargeting', 'topBandSurcharge', 'wealthTax', 'capitalGainsTax', 'carbonTax', 'hqRegime', 'financialHub', 'goldenVisa', 'freeZones', 'buildProductivity', 'personalRelief', 'hotMoneyControls', 'exportConversion', 'transactionTax', 'aiAdoptionCredit', 'ltvCap', 'dsrCap', 'ccyb', 'propertyCreditLimit', 'windfallTax', 'sinTax', 'withholdingTax', 'glcDividendLevy', 'amlAct', 'depositInsuranceLimit', 'resolutionAct'];
+const LEVERS_WATCHED: LeverId[] = ['minimumWage', 'workerLevy', 'workerFreeze', 'cashAid', 'subsidyTargeting', 'topBandSurcharge', 'wealthTax', 'capitalGainsTax', 'carbonTax', 'hqRegime', 'financialHub', 'goldenVisa', 'freeZones', 'buildProductivity', 'personalRelief', 'hotMoneyControls', 'exportConversion', 'transactionTax', 'aiAdoptionCredit', 'ltvCap', 'dsrCap', 'ccyb', 'propertyCreditLimit', 'windfallTax', 'sinTax', 'withholdingTax', 'glcDividendLevy', 'electricityTariff', 'amlAct', 'depositInsuranceLimit', 'resolutionAct'];
 
 export function reactionSnapshot(s: GameState): ReactionSnapshot {
   const levers: Partial<Record<LeverId, number>> = {};
@@ -135,6 +135,8 @@ function policyStories(prev: ReactionSnapshot, now: ReactionSnapshot): Story[] {
     || lv('propertyCreditLimit', now) > lv('propertyCreditLimit', prev) || lv('ccyb', now) > lv('ccyb', prev);
   if (tighter) out.push({ topic: 'prudential:tighter', kind: 'policy', tone: 'neutral', title: `Banks told to lend more carefully: ${summary('prudential:tighter')}`, vars: {} });
   if (lv('windfallTax', now) - lv('windfallTax', prev) >= 0.05) out.push({ topic: 'windfall:on', kind: 'policy', tone: 'neutral', title: `Windfall profits taxed: ${summary('windfall:on')}`, vars: {} });
+  if (lv('electricityTariff', now) - lv('electricityTariff', prev) >= 0.05) out.push({ topic: 'tariff:up', kind: 'policy', tone: 'neutral', title: `Electricity tariff raised: ${summary('tariff:up')}`, vars: {} });
+  if (lv('electricityTariff', prev) - lv('electricityTariff', now) >= 0.05) out.push({ topic: 'tariff:cut', kind: 'policy', tone: 'neutral', title: `Electricity tariff cut: ${summary('tariff:cut')}`, vars: {} });
   if (lv('sinTax', now) - lv('sinTax', prev) >= 0.05) out.push({ topic: 'sinTax:up', kind: 'policy', tone: 'neutral', title: `Tobacco, alcohol and sugary-drink taxes raised: ${summary('sinTax:up')}`, vars: {} });
   if (lv('withholdingTax', now) - lv('withholdingTax', prev) >= 0.01) out.push({ topic: 'withholding:on', kind: 'policy', tone: 'neutral', title: `Tax on foreign portfolio income: ${summary('withholding:on')}`, vars: {} });
   if (lv('glcDividendLevy', now) - lv('glcDividendLevy', prev) >= 0.05) out.push({ topic: 'glcLevy:on', kind: 'policy', tone: 'neutral', title: `Levy on government-linked company dividends: ${summary('glcLevy:on')}`, vars: {} });

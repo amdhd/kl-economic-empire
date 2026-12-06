@@ -1178,3 +1178,7 @@ Two direct channels from policy to listed Malaysian companies (`src/engine/compa
 - **Sector levies:** carbon charge (`carbonCost × output`) plus `sectorTaxDaily` (digital, property gains, transaction, sin, windfall) fall on the sector; a listed firm bears `levy × revenue share of the sector` (capped at 25%), added to other costs daily. Zero with no levy.
 
 Fictional game-balance numbers. At maximum settings single-name earnings move about −2% to −13%.
+
+## Regulated electricity tariff (D-154)
+
+`electricityTariff` (−20% to +30%) scales the utility sector's price target by `1 + tariff`, so it flows to CPI, to other sectors through the input-output costs, and to Tenaga's revenue. When the tariff is below today's level the treasury pays Tenaga a quarter of the revenue the cut removes at constant volumes (`tariffCompensationAnnual`, RM53bn × 95% domestic share × 25% × the cut), as a subsidy outflow credited to Tenaga's revenue. Trust, climate and inequality terms are in `fiscal-levers.ts`. Neutral at 0.

@@ -11,7 +11,7 @@ import { amlEffects, bailoutTrustPain } from './regulation';
 export const FISCAL_LEVER_IDS: LeverId[] = [
   'retirementAge', 'pensionIndexation', 'pensionMeansTest', 'subsidyTargeting', 'cashAid',
   'topBandSurcharge', 'personalRelief', 'capitalGainsTax', 'wealthTax', 'digitalLevy', 'propertyGainsTax', 'transactionTax',
-  'windfallTax', 'sinTax', 'rpgtHoldingYears', 'glcDividendLevy',
+  'windfallTax', 'sinTax', 'rpgtHoldingYears', 'glcDividendLevy', 'electricityTariff',
 ];
 
 export const RETIREMENT_AGE0 = 60;
@@ -102,7 +102,7 @@ export function fiscalClimate(s: GameState): number {
   const t = (id: LeverId) => leverTarget(s, id);
   return -20 * t('wealthTax') / 0.02 - 12 * t('capitalGainsTax') / 0.3 - 10 * t('topBandSurcharge') / 0.1
     - 8 * t('transactionTax') / 0.005 - 5 * t('digitalLevy') / 0.08 - 3 * t('propertyGainsTax') / 0.3 - 10 * t('windfallTax') / 0.5
-    - 8 * t('withholdingTax') / 0.2 - 6 * t('glcDividendLevy') / 0.5 + amlEffects(s).climate;
+    - 8 * t('withholdingTax') / 0.2 - 6 * t('glcDividendLevy') / 0.5 - 6 * t('electricityTariff') / 0.3 + amlEffects(s).climate;
 }
 /** Log FX effect (positive weakens the ringgit): wealth and capital-gains taxes and a transaction tax push mobile money abroad. */
 export function fiscalFx(s: GameState): number {
@@ -119,7 +119,7 @@ export function fiscalTrustPain(s: GameState): number {
     + 4 * v('capitalGainsTax') / 0.3 + 5 * v('propertyGainsTax') / 0.3 + 4 * v('digitalLevy') / 0.08 + 2 * v('transactionTax') / 0.005
     - 3 * v('wealthTax') / 0.02 - 3 * v('topBandSurcharge') / 0.1
     + 3 * v('sinTax') / 0.5 - 2 * v('windfallTax') / 0.5 + prudentialTrustPain(s)
-    + 2 * v('glcDividendLevy') / 0.5 + bailoutTrustPain(s);
+    + 2 * v('glcDividendLevy') / 0.5 + 20 * v('electricityTariff') / 0.3 + bailoutTrustPain(s);
 }
 /** Change to the Gini index (negative = more equal) from the fiscal reforms. */
 export function fiscalGini(s: GameState): number {
@@ -128,5 +128,6 @@ export function fiscalGini(s: GameState): number {
   return -0.03 * v('topBandSurcharge') / 0.1 - 0.03 * v('wealthTax') / 0.02 - 0.01 * v('capitalGainsTax') / 0.3
     - 0.015 * (v('personalRelief') - 13_000) / 17_000 - 0.02 * v('cashAid') / 10e9 - 0.01 * v('pensionMeansTest') / 0.5
     + 0.015 * (1 - v('pensionIndexation')) + 0.01 * (v('retirementAge') - RETIREMENT_AGE0) / 7
-    + 0.008 * v('sinTax') / 0.5; // sin taxes fall on lower incomes
+    + 0.008 * v('sinTax') / 0.5 // sin taxes fall on lower incomes
+    + 0.008 * v('electricityTariff') / 0.3; // power bills take a larger share of low incomes
 }

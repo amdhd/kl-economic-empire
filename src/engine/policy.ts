@@ -6,6 +6,7 @@ import { SECTOR_IDS } from '../data/economic-baseline';
 import type { GameState, LeverId, PolicyLever, PolicyState, SectorId } from '../types/game';
 import { boomOn, leverRampDays } from '../data/boom';
 import { post } from './government';
+import { tariffCompensation } from './company-links';
 import { fiscalFx, householdTaxDaily, taxYield } from './fiscal-levers';
 import { clamp, news, pushBounded } from './util';
 import { daysInMonth, klDayStartMin, klParts } from './time';
@@ -125,6 +126,9 @@ export const LEVERS: Record<LeverId, LeverSpec> = {
     cycle: 'A higher limit protects more deposits, so a bank scare triggers fewer runs, but banks pay a bigger premium into the fund and expect rescues, which nudges defaults up. In a bank failure the fund pays first and the treasury covers the rest.' },
   resolutionAct: { group: 'prudential', label: 'Bank resolution act (orderly rescue with bail-in)', kind: 'toggle', min: 0, max: 1, step: 1, initial: 0, unit: 'toggle', timing: 'nextMonth', rampDays: 90,
     cycle: 'Failing banks are recapitalised by making creditors and shareholders absorb half the hole, so the treasury pays less and the run risk is lower. Banks pay a higher fund premium and supervision costs money; without the act any rescue is an ad hoc bail-out paid by taxpayers, which costs trust.' },
+  // Regulated electricity tariff (D-154).
+  electricityTariff: { group: 'subsidy', label: 'Regulated electricity tariff (change from today\'s level)', kind: 'slider', min: -0.2, max: 0.3, step: 0.05, initial: 0, unit: 'rate', timing: 'nextMonth', rampDays: 90,
+    cycle: 'Sets what Tenaga may charge. A rise lifts Tenaga\'s revenue and profit but raises household and business power bills, so inflation, industrial costs and public anger rise. A cut is popular and lowers costs, but Tenaga loses revenue and the treasury compensates a quarter of the revenue it removes.' },
 };
 export const LEVER_IDS = Object.keys(LEVERS) as LeverId[];
 
@@ -328,6 +332,9 @@ export function dailyPolicy(s: GameState, purchases: Record<SectorId, number>): 
   p.mtd.reformTax += post(s.government, 'policyLevy', taxYield(gdp, s.households.equityIndex, 'withholdingTax', leverValue(s, 'withholdingTax')) * PER_YEAR);
   // AML supervision and the act's enforcement, and the resolution regime's supervisors, buy local financial and legal services (D-152).
   p.mtd.hubSpend += spend(s, purchases, leverValue(s, 'amlSpending') + leverValue(s, 'amlAct') * 0.0005 * gdp + leverValue(s, 'resolutionAct') * 0.0003 * gdp, { fin: 0.6, tech: 0.2, cons: 0.2 });
+  // A regulated tariff below today's level is compensated by the treasury, a quarter of Tenaga's lost revenue (D-154).
+  const tariffComp = tariffCompensation(s);
+  if (tariffComp > 0) p.mtd.reformTax -= post(s.government, 'subsidy', tariffComp);
   // Capital-gains and wealth tax (D-114) are paid by households out of savings; business-side levies are settled in the economy step.
   const hhTax = post(s.government, 'policyLevy', householdTaxDaily(s));
   if (hhTax > 0) {

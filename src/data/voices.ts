@@ -189,6 +189,15 @@ export const REACTIONS: Record<string, Line[]> = {
     { voice: 'business', stance: 'against', lines: ['Taxing success after the fact tells investors the rules can change once they win.', 'Firms that took the risk in the bad years are now taxed for the good ones.'] },
     { voice: 'union', stance: 'for', lines: ['Record profits while households struggle. Sharing them is overdue.'] },
   ],
+  'tariff:up': [
+    { voice: 'consumers', stance: 'against', lines: ['Power bills are one of the few costs every household pays and cannot shop around for.'] },
+    { voice: 'business', stance: 'against', lines: ['Factories that run on electricity are being priced out against Thai and Vietnamese rivals.'] },
+    { voice: 'economist', stance: 'for', lines: ['A tariff below cost starves the grid of investment. Better a visible price than blackouts later.'] },
+  ],
+  'tariff:cut': [
+    { voice: 'consumers', stance: 'for', lines: ['Finally, relief on the bill that arrives every month.'] },
+    { voice: 'economist', stance: 'against', lines: ['Someone pays for cheaper power. Here it is the treasury, and a utility with less to invest in the grid.'] },
+  ],
   'sinTax:up': [
     { voice: 'consumers', stance: 'against', lines: ['It is the poorest households that spend the largest share of income on these goods.'] },
     { voice: 'economist', stance: 'for', lines: ['A health measure that also raises revenue. Illicit trade is the risk to watch.'] },
